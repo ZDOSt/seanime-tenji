@@ -71,16 +71,19 @@ export function useContinuitySync(
         ) return false
         lastReportedRef.current = { sourceId: activeSource.id, at: now }
 
-        latest.updateContinuity({
-            options: {
-                currentTime: latest.currentTime,
-                duration: latest.duration,
-                mediaId: activeSource.mediaId,
-                episodeNumber: activeSource.episodeNumber,
-                filepath: activeSource.localFile?.path,
-                kind: activeSource.continuityKind,
-            },
-        })
+        // `show` is not in the generated type yet (it comes from the server's swagger), so the options
+        // object is typed loosely here. The server accepts it and stores it as the Continue Watching
+        // snapshot, which is the only way the row learns about playback done by the native player.
+        const options: Record<string, unknown> = {
+            currentTime: latest.currentTime,
+            duration: latest.duration,
+            mediaId: activeSource.mediaId,
+            episodeNumber: activeSource.episodeNumber,
+            show: activeSource.episode?.baseAnime,
+            filepath: activeSource.localFile?.path,
+            kind: activeSource.continuityKind,
+        }
+        latest.updateContinuity({ options } as any)
         return true
     }, [])
 
