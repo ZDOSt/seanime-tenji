@@ -27,6 +27,7 @@ import {
     normalizeTVHomeItems,
     getHomeContentItems,
 } from "@/lib/home/home-items"
+import { getAnimeCarouselVariables } from "@/lib/home/anime-carousel-query"
 import { useIsFocused } from "expo-router"
 import { router, useFocusEffect } from "expo-router"
 import { recallListPosition, rememberListPosition } from "@/lib/ui/list-memory"
@@ -101,7 +102,7 @@ function MobileLibraryScreen() {
     const needsMissedSequels = homeItemTypes.has("missed-sequels")
     const needsMyLists = homeItemTypes.has("my-lists")
     const { data: trendingData } = useDiscoverTrendingAnime(needsTrending)
-    const { media: recentlyAired } = useDiscoverRecentlyAired(needsRecent)
+    const { media: recentlyAired, now: recentlyAiredNow } = useDiscoverRecentlyAired(needsRecent)
     const { data: missedSequels } = useAnilistListMissedSequels(needsMissedSequels)
     const { data: rawAnimeCollection } = useGetRawAnimeCollection(needsMyLists)
     const trendingMedia = React.useMemo(
@@ -257,6 +258,7 @@ function MobileLibraryScreen() {
                                     rawAnimeCollection={rawAnimeCollection}
                                     hasNonLocalEpisodes={hasNonLocalEpisodes}
                                     recentlyAired={recentlyAired}
+                                    recentlyAiredNow={recentlyAiredNow}
                                     missedSequels={missedSequels ?? []}
                                     trendingMedia={trendingMedia}
                                     isFocused={isFocused}
@@ -272,7 +274,7 @@ function MobileLibraryScreen() {
                                     controller={heroController}
                                 />
                             ) : null}
-                            extraData={{ recentlyAired, missedSequels, trendingMedia, rawAnimeCollection }}
+                            extraData={{ recentlyAired, recentlyAiredNow, missedSequels, trendingMedia, rawAnimeCollection }}
                             ListFooterComponent={(
                                 <View className="gap-4">
                                     {!homeItems.some(item => item.type === "local-anime-library") && <ServerLocalAnimeList />}
@@ -395,6 +397,7 @@ type MobileHomeItemViewProps = {
     rawAnimeCollection?: AL_AnimeCollection
     hasNonLocalEpisodes: boolean
     recentlyAired: AL_BaseAnime[]
+    recentlyAiredNow: number
     missedSequels: AL_BaseAnime[]
     trendingMedia: AL_BaseAnime[]
     isFocused: boolean
@@ -410,6 +413,7 @@ function MobileHomeItemView({
     rawAnimeCollection,
     hasNonLocalEpisodes,
     recentlyAired,
+    recentlyAiredNow,
     missedSequels,
     trendingMedia,
     isFocused,
@@ -474,6 +478,11 @@ function MobileHomeItemView({
                     type="anime"
                     media={recentlyAired}
                     showAudienceScore
+                    rowSource={{
+                        kind: "recently-aired",
+                        title: mobileHomeItemTitle(item),
+                        now: recentlyAiredNow,
+                    }}
                 />
             )
 
@@ -515,29 +524,20 @@ function MobileHomeItemView({
 }
 
 function MobileAnimeCarousel({ item }: { item: Models_HomeItem }) {
-    const options = item.options && typeof item.options === "object" && !Array.isArray(item.options)
-        ? item.options as Record<string, unknown>
-        : {}
-    const variables = React.useMemo(() => ({
-        page: 1,
-        perPage: 20,
-        sort: [typeof options.sorting === "string" ? options.sorting : "SCORE_DESC"],
-        status: Array.isArray(options.status) ? options.status : ["RELEASING", "FINISHED"],
-        format: typeof options.format === "string" ? options.format : undefined,
-        genres: Array.isArray(options.genres) ? options.genres.filter((entry): entry is string => typeof entry === "string") : undefined,
-        season: typeof options.season === "string" ? options.season : undefined,
-        seasonYear: typeof options.year === "number" && Number.isFinite(options.year) ? options.year : undefined,
-        countryOfOrigin: typeof options.countryOfOrigin === "string" ? options.countryOfOrigin : undefined,
-    }), [options])
-    const { data } = useAnilistListAnime(variables as any, true)
+    // The same variables the TV home row and the "See all" list build, so page 1
+    // is a cache hit and later pages ask the exact same query.
+    const variables = React.useMemo(() => getAnimeCarouselVariables(item), [item])
+    const { data } = useAnilistListAnime(variables, true)
     const media = data?.Page?.media?.filter(Boolean) as AL_BaseAnime[] ?? []
+    const title = mobileHomeItemTitle(item)
 
     return (
         <HorizontalMediaCardList
-            title={mobileHomeItemTitle(item)}
+            title={title}
             type="anime"
             media={media}
             showAudienceScore
+            rowSource={{ kind: "anime-carousel", title, homeItemId: item.id }}
         />
     )
 }

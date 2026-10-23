@@ -1,25 +1,27 @@
 import type { AL_BaseAnime } from "@/api/generated/types"
 
 /**
- * Paging rules for the TV "See all" grid.
+ * Paging rules for a home row's full-screen "See all" list.
  *
  * Only the AniList-backed rows can append pages; the library / my-lists / local
  * rows are finite and must never fetch an extra page. The rules live here (and
- * not in the screen) so they can be unit tested without React or a network.
+ * not in the screens) so they can be unit tested without React or a network.
+ *
+ * Shared by the phone list and the TV grid.
  */
 
-/** Home row kinds whose full-screen grid can append AniList pages. */
-export type TVHomeRowPageableKind = "anime-carousel" | "recently-aired"
+/** Home row kinds whose full-screen list can append AniList pages. */
+export type HomeRowPageableKind = "anime-carousel" | "recently-aired"
 
 const PAGEABLE_KINDS: readonly string[] = ["anime-carousel", "recently-aired"]
 
-/** The subset of AniList's `pageInfo` the grid needs. */
-export type TVHomeRowPageInfo = {
+/** The subset of AniList's `pageInfo` the list needs. */
+export type HomeRowPageInfo = {
     currentPage?: number
     hasNextPage?: boolean
 }
 
-export type TVHomeRowPageState = {
+export type HomeRowPageState = {
     kind: string | undefined
     /** Raw items in the last fetched page, before any client-side filtering. */
     itemCount: number | null
@@ -31,13 +33,13 @@ export type TVHomeRowPageState = {
     isFetching: boolean
 }
 
-export type TVHomeRowPageExhaustion = Pick<
-    TVHomeRowPageState,
+export type HomeRowPageExhaustion = Pick<
+    HomeRowPageState,
     "itemCount" | "requestedPageSize" | "hasNextPage"
 >
 
 /** Finite rows (library, my-lists, local, …) never page. */
-export function isTVHomeRowPageable(kind: string | undefined): kind is TVHomeRowPageableKind {
+export function isHomeRowPageable(kind: string | undefined): kind is HomeRowPageableKind {
     return !!kind && PAGEABLE_KINDS.includes(kind)
 }
 
@@ -47,7 +49,7 @@ export function isTVHomeRowPageable(kind: string | undefined): kind is TVHomeRow
  * The API's `hasNextPage` wins when it is present; otherwise a short page means
  * the row ran out (`AniList` returns fewer than `perPage` on the last page).
  */
-export function isTVHomeRowPageExhausted(state: TVHomeRowPageExhaustion): boolean {
+export function isHomeRowPageExhausted(state: HomeRowPageExhaustion): boolean {
     if (state.hasNextPage === false) return true
     if (state.itemCount === null) return false
     if (state.requestedPageSize <= 0) return true
@@ -55,16 +57,16 @@ export function isTVHomeRowPageExhausted(state: TVHomeRowPageExhaustion): boolea
 }
 
 /**
- * Whether the grid may request the next page right now.
+ * Whether the list may request the next page right now.
  *
  * Requires: a pageable kind, a loaded previous page, no request in flight, and
- * room left according to `isTVHomeRowPageExhausted`.
+ * room left according to `isHomeRowPageExhausted`.
  */
-export function canLoadTVHomeRowNextPage(state: TVHomeRowPageState): boolean {
-    if (!isTVHomeRowPageable(state.kind)) return false
+export function canLoadHomeRowNextPage(state: HomeRowPageState): boolean {
+    if (!isHomeRowPageable(state.kind)) return false
     if (state.isFetching) return false
     if (state.itemCount === null) return false
-    return !isTVHomeRowPageExhausted(state)
+    return !isHomeRowPageExhausted(state)
 }
 
 /**
@@ -73,12 +75,12 @@ export function canLoadTVHomeRowNextPage(state: TVHomeRowPageState): boolean {
  * Returns undefined on the last page. Uses the API's `currentPage` when it is
  * exposed, but never steps backwards from the page that was actually requested.
  */
-export function getNextTVHomeRowPageParam(
-    lastPage: { itemCount: number, pageInfo?: TVHomeRowPageInfo },
+export function getNextHomeRowPageParam(
+    lastPage: { itemCount: number, pageInfo?: HomeRowPageInfo },
     lastPageParam: number,
     requestedPageSize: number,
 ): number | undefined {
-    const exhausted = isTVHomeRowPageExhausted({
+    const exhausted = isHomeRowPageExhausted({
         itemCount: lastPage.itemCount,
         requestedPageSize,
         hasNextPage: lastPage.pageInfo?.hasNextPage,
@@ -96,9 +98,9 @@ export function getNextTVHomeRowPageParam(
  * Appends fetched pages into one list, keeping the first occurrence of each id.
  *
  * Paging can overlap when the underlying list shifts between requests, so the
- * grid must not render the same card twice.
+ * list must not render the same card twice.
  */
-export function mergeTVHomeRowPages(
+export function mergeHomeRowPages(
     pages: ReadonlyArray<ReadonlyArray<AL_BaseAnime | null | undefined> | null | undefined>,
 ): AL_BaseAnime[] {
     const seen = new Set<number>()

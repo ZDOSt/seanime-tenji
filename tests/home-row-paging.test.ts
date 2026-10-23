@@ -2,12 +2,12 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import type { AL_BaseAnime } from "../src/api/generated/types.ts"
 import {
-    canLoadTVHomeRowNextPage,
-    getNextTVHomeRowPageParam,
-    isTVHomeRowPageExhausted,
-    isTVHomeRowPageable,
-    mergeTVHomeRowPages,
-} from "../src/lib/tv/tv-home-row-paging.ts"
+    canLoadHomeRowNextPage,
+    getNextHomeRowPageParam,
+    isHomeRowPageExhausted,
+    isHomeRowPageable,
+    mergeHomeRowPages,
+} from "../src/lib/home/home-row-paging.ts"
 
 const anime = (id: number): AL_BaseAnime => ({ id })
 
@@ -18,34 +18,34 @@ const page = {
     isFetching: false,
 }
 
-describe("TV home row paging: which rows page", () => {
+describe("Home row paging: which rows page", () => {
     it("only pages the two AniList-backed rows", () => {
-        assert.equal(isTVHomeRowPageable("anime-carousel"), true)
-        assert.equal(isTVHomeRowPageable("recently-aired"), true)
-        assert.equal(isTVHomeRowPageable("library"), false)
-        assert.equal(isTVHomeRowPageable("my-list"), false)
-        assert.equal(isTVHomeRowPageable("local"), false)
-        assert.equal(isTVHomeRowPageable("missed-sequels"), false)
-        assert.equal(isTVHomeRowPageable(undefined), false)
-        assert.equal(isTVHomeRowPageable("mystery"), false)
+        assert.equal(isHomeRowPageable("anime-carousel"), true)
+        assert.equal(isHomeRowPageable("recently-aired"), true)
+        assert.equal(isHomeRowPageable("library"), false)
+        assert.equal(isHomeRowPageable("my-list"), false)
+        assert.equal(isHomeRowPageable("local"), false)
+        assert.equal(isHomeRowPageable("missed-sequels"), false)
+        assert.equal(isHomeRowPageable(undefined), false)
+        assert.equal(isHomeRowPageable("mystery"), false)
     })
 
     it("never loads for a finite row even with a full-looking page", () => {
-        assert.equal(canLoadTVHomeRowNextPage({ ...page, kind: "library" }), false)
-        assert.equal(canLoadTVHomeRowNextPage({ ...page, kind: "my-list" }), false)
-        assert.equal(canLoadTVHomeRowNextPage({ ...page, kind: "local" }), false)
-        assert.equal(canLoadTVHomeRowNextPage({ ...page, kind: undefined }), false)
+        assert.equal(canLoadHomeRowNextPage({ ...page, kind: "library" }), false)
+        assert.equal(canLoadHomeRowNextPage({ ...page, kind: "my-list" }), false)
+        assert.equal(canLoadHomeRowNextPage({ ...page, kind: "local" }), false)
+        assert.equal(canLoadHomeRowNextPage({ ...page, kind: undefined }), false)
     })
 })
 
-describe("TV home row paging: when to load", () => {
+describe("Home row paging: when to load", () => {
     it("loads after a full page when the API has more", () => {
-        assert.equal(canLoadTVHomeRowNextPage({ ...page, kind: "anime-carousel" }), true)
-        assert.equal(canLoadTVHomeRowNextPage({ ...page, kind: "recently-aired" }), true)
+        assert.equal(canLoadHomeRowNextPage({ ...page, kind: "anime-carousel" }), true)
+        assert.equal(canLoadHomeRowNextPage({ ...page, kind: "recently-aired" }), true)
     })
 
     it("loads after a full page when the API exposes no pageInfo", () => {
-        assert.equal(canLoadTVHomeRowNextPage({
+        assert.equal(canLoadHomeRowNextPage({
             ...page,
             kind: "anime-carousel",
             hasNextPage: undefined,
@@ -53,7 +53,7 @@ describe("TV home row paging: when to load", () => {
     })
 
     it("waits while a page is in flight", () => {
-        assert.equal(canLoadTVHomeRowNextPage({
+        assert.equal(canLoadHomeRowNextPage({
             ...page,
             kind: "anime-carousel",
             isFetching: true,
@@ -61,7 +61,7 @@ describe("TV home row paging: when to load", () => {
     })
 
     it("waits until the first page has loaded", () => {
-        assert.equal(canLoadTVHomeRowNextPage({
+        assert.equal(canLoadHomeRowNextPage({
             ...page,
             kind: "anime-carousel",
             itemCount: null,
@@ -69,14 +69,14 @@ describe("TV home row paging: when to load", () => {
     })
 })
 
-describe("TV home row paging: when to stop", () => {
+describe("Home row paging: when to stop", () => {
     it("stops when a page comes back short", () => {
-        assert.equal(isTVHomeRowPageExhausted({
+        assert.equal(isHomeRowPageExhausted({
             itemCount: 19,
             requestedPageSize: 20,
             hasNextPage: true,
         }), true)
-        assert.equal(canLoadTVHomeRowNextPage({
+        assert.equal(canLoadHomeRowNextPage({
             ...page,
             kind: "anime-carousel",
             itemCount: 19,
@@ -84,12 +84,12 @@ describe("TV home row paging: when to stop", () => {
     })
 
     it("stops when the API says there is no next page", () => {
-        assert.equal(isTVHomeRowPageExhausted({
+        assert.equal(isHomeRowPageExhausted({
             itemCount: 20,
             requestedPageSize: 20,
             hasNextPage: false,
         }), true)
-        assert.equal(canLoadTVHomeRowNextPage({
+        assert.equal(canLoadHomeRowNextPage({
             ...page,
             kind: "recently-aired",
             hasNextPage: false,
@@ -99,13 +99,13 @@ describe("TV home row paging: when to stop", () => {
     it("keeps the short-page rule for the raw count, not the filtered media", () => {
         // recently-aired requests 50 schedules but renders fewer after filtering;
         // the rule must look at what the API returned (50), not the visible list.
-        assert.equal(canLoadTVHomeRowNextPage({
+        assert.equal(canLoadHomeRowNextPage({
             ...page,
             kind: "recently-aired",
             itemCount: 50,
             requestedPageSize: 50,
         }), true)
-        assert.equal(isTVHomeRowPageExhausted({
+        assert.equal(isHomeRowPageExhausted({
             itemCount: 42,
             requestedPageSize: 50,
             hasNextPage: true,
@@ -113,7 +113,7 @@ describe("TV home row paging: when to stop", () => {
     })
 
     it("treats an unknown page size as exhausted instead of looping", () => {
-        assert.equal(isTVHomeRowPageExhausted({
+        assert.equal(isHomeRowPageExhausted({
             itemCount: 20,
             requestedPageSize: 0,
             hasNextPage: undefined,
@@ -121,9 +121,9 @@ describe("TV home row paging: when to stop", () => {
     })
 })
 
-describe("TV home row paging: next page param", () => {
+describe("Home row paging: next page param", () => {
     it("follows the API's current page", () => {
-        assert.equal(getNextTVHomeRowPageParam(
+        assert.equal(getNextHomeRowPageParam(
             { itemCount: 20, pageInfo: { currentPage: 2, hasNextPage: true } },
             2,
             20,
@@ -131,11 +131,11 @@ describe("TV home row paging: next page param", () => {
     })
 
     it("falls back to the requested page when pageInfo is missing", () => {
-        assert.equal(getNextTVHomeRowPageParam({ itemCount: 20 }, 2, 20), 3)
+        assert.equal(getNextHomeRowPageParam({ itemCount: 20 }, 2, 20), 3)
     })
 
     it("never steps backwards when the API reports an older page", () => {
-        assert.equal(getNextTVHomeRowPageParam(
+        assert.equal(getNextHomeRowPageParam(
             { itemCount: 20, pageInfo: { currentPage: 1, hasNextPage: true } },
             4,
             20,
@@ -143,12 +143,12 @@ describe("TV home row paging: next page param", () => {
     })
 
     it("returns undefined on the last page", () => {
-        assert.equal(getNextTVHomeRowPageParam(
+        assert.equal(getNextHomeRowPageParam(
             { itemCount: 12, pageInfo: { currentPage: 2, hasNextPage: true } },
             2,
             20,
         ), undefined)
-        assert.equal(getNextTVHomeRowPageParam(
+        assert.equal(getNextHomeRowPageParam(
             { itemCount: 20, pageInfo: { currentPage: 2, hasNextPage: false } },
             2,
             20,
@@ -156,9 +156,9 @@ describe("TV home row paging: next page param", () => {
     })
 })
 
-describe("TV home row paging: dedupe", () => {
+describe("Home row paging: dedupe", () => {
     it("appends pages and keeps the first occurrence of each id", () => {
-        const merged = mergeTVHomeRowPages([
+        const merged = mergeHomeRowPages([
             [anime(1), anime(2)],
             [anime(2), anime(3)],
             [anime(1), anime(4)],
@@ -169,13 +169,13 @@ describe("TV home row paging: dedupe", () => {
 
     it("dedupes within a single page too", () => {
         assert.deepEqual(
-            mergeTVHomeRowPages([[anime(7), anime(7), anime(8)]]).map(item => item.id),
+            mergeHomeRowPages([[anime(7), anime(7), anime(8)]]).map(item => item.id),
             [7, 8],
         )
     })
 
     it("skips empty pages and empty entries", () => {
-        const merged = mergeTVHomeRowPages([
+        const merged = mergeHomeRowPages([
             null,
             [anime(1), null, undefined],
             undefined,
@@ -183,13 +183,13 @@ describe("TV home row paging: dedupe", () => {
         ])
 
         assert.deepEqual(merged.map(item => item.id), [1, 2])
-        assert.deepEqual(mergeTVHomeRowPages([]), [])
+        assert.deepEqual(mergeHomeRowPages([]), [])
     })
 
     it("does not mutate the pages it merges", () => {
         const first = [anime(1)]
         const second = [anime(1), anime(2)]
-        mergeTVHomeRowPages([first, second])
+        mergeHomeRowPages([first, second])
 
         assert.deepEqual(first.map(item => item.id), [1])
         assert.deepEqual(second.map(item => item.id), [1, 2])

@@ -1,13 +1,16 @@
 /**
- * Identifies which TV home row a "See all" tile was opened from.
+ * Identifies which home row a "See all" tile was opened from.
  *
- * The full-screen grid re-runs the same fetch the row uses instead of carrying
+ * The full-screen list re-runs the same fetch the row uses instead of carrying
  * the row's media array through navigation params. Keep this small: only the
  * identifiers needed to select the row again belong here.
+ *
+ * Shared by the phone list and the TV grid: both push the same flat params and
+ * parse them back on the other side.
  */
-export const TV_HOME_ROW_LIMIT = 12
+export const HOME_ROW_LIMIT = 12
 
-export type TVHomeRowKind =
+export type HomeRowKind =
     | "library"
     | "my-list"
     | "local"
@@ -15,8 +18,8 @@ export type TVHomeRowKind =
     | "missed-sequels"
     | "anime-carousel"
 
-export type TVHomeRowSource = {
-    kind: TVHomeRowKind
+export type HomeRowSource = {
+    kind: HomeRowKind
     title: string
     /** AniList/library list status, e.g. "CURRENT". */
     status?: string
@@ -24,17 +27,27 @@ export type TVHomeRowSource = {
     customListName?: string
     /** Home item id for rows whose query is built from the item's options. */
     homeItemId?: string
+    /**
+     * `recently-aired` page-1 timestamp in seconds.
+     *
+     * The row and its "See all" list must ask about the exact same 14-day
+     * window, otherwise page 1 would be a fresh query and its contents could
+     * shift while the user reads them.
+     */
+    now?: number
 }
 
-export type TVHomeRowRouteParams = {
+export type HomeRowRouteParams = {
     kind: string
     title: string
     status?: string
     customListName?: string
     homeItemId?: string
+    /** `now` is flat-string encoded like every other route param. */
+    now?: string
 }
 
-const KINDS: readonly TVHomeRowKind[] = [
+const KINDS: readonly HomeRowKind[] = [
     "library",
     "my-list",
     "local",
@@ -43,18 +56,23 @@ const KINDS: readonly TVHomeRowKind[] = [
     "anime-carousel",
 ]
 
-function isKind(value: string | undefined): value is TVHomeRowKind {
-    return !!value && KINDS.includes(value as TVHomeRowKind)
+function isKind(value: string | undefined): value is HomeRowKind {
+    return !!value && KINDS.includes(value as HomeRowKind)
 }
 
-/** Route params are flat strings, so the grid screen can parse the source back. */
-export function toTVHomeRowRouteParams(source: TVHomeRowSource): TVHomeRowRouteParams {
+function isPositiveInteger(value: number | undefined): value is number {
+    return typeof value === "number" && Number.isInteger(value) && value > 0
+}
+
+/** Route params are flat strings, so the list screen can parse the source back. */
+export function toHomeRowRouteParams(source: HomeRowSource): HomeRowRouteParams {
     return {
         kind: source.kind,
         title: source.title,
         ...(source.status ? { status: source.status } : {}),
         ...(source.customListName ? { customListName: source.customListName } : {}),
         ...(source.homeItemId ? { homeItemId: source.homeItemId } : {}),
+        ...(isPositiveInteger(source.now) ? { now: String(source.now) } : {}),
     }
 }
 
@@ -63,15 +81,21 @@ function firstParam(value: string | string[] | undefined): string | undefined {
     return first?.trim() || undefined
 }
 
+function positiveIntegerParam(value: string | undefined): number | undefined {
+    if (!value) return undefined
+    const parsed = Number(value)
+    return isPositiveInteger(parsed) ? parsed : undefined
+}
+
 /**
  * Rebuild the source from `useLocalSearchParams`.
  *
  * Returns null for an unknown kind or a missing selector, so the screen can
  * render an error/empty state instead of fetching the wrong row.
  */
-export function parseTVHomeRowSource(
+export function parseHomeRowSource(
     params: Record<string, string | string[] | undefined> | null | undefined,
-): TVHomeRowSource | null {
+): HomeRowSource | null {
     if (!params) return null
 
     const kind = firstParam(params.kind)
@@ -81,6 +105,7 @@ export function parseTVHomeRowSource(
     const status = firstParam(params.status)
     const customListName = firstParam(params.customListName)
     const homeItemId = firstParam(params.homeItemId)
+    const now = positiveIntegerParam(firstParam(params.now))
 
     switch (kind) {
         case "library":
@@ -97,8 +122,12 @@ export function parseTVHomeRowSource(
                 ? { kind, title: title ?? "Anime", homeItemId }
                 : null
 
-        case "local":
         case "recently-aired":
+            return now
+                ? { kind, title: title ?? "Anime", now }
+                : { kind, title: title ?? "Anime" }
+
+        case "local":
         case "missed-sequels":
             return { kind, title: title ?? "Anime" }
     }

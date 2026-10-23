@@ -33,10 +33,10 @@ import { buildServerLocalHomeRow } from "@/lib/offline/server-local-row"
 import { consumeTVHomeRowFocus, rememberTVHomeRowFocus } from "@/lib/tv/tv-home-focus"
 import { selectMyListMedia } from "@/lib/tv/tv-home-row-media"
 import {
-    TV_HOME_ROW_LIMIT,
-    type TVHomeRowSource,
-    toTVHomeRowRouteParams,
-} from "@/lib/tv/tv-home-row-source"
+    HOME_ROW_LIMIT,
+    type HomeRowSource,
+    toHomeRowRouteParams,
+} from "@/lib/home/home-row-source"
 import { filterEntriesByTitle } from "@/lib/utils/filtering"
 import {
     DEFAULT_TV_HOME_ITEMS,
@@ -203,11 +203,11 @@ export function TVLibraryScreen() {
         router.push(`/(app)/entry/anime/${id}`)
     }, [])
 
-    const openRow = React.useCallback((source: TVHomeRowSource, rowKey: string) => {
+    const openRow = React.useCallback((source: HomeRowSource, rowKey: string) => {
         rememberTVHomeRowFocus(rowKey)
         router.push({
             pathname: "/(app)/(media)/tv-home-row",
-            params: toTVHomeRowRouteParams(source),
+            params: toHomeRowRouteParams(source),
         })
     }, [])
 
@@ -502,7 +502,7 @@ type TVHomeContentProps = {
     scrollHandler: React.ComponentProps<typeof Animated.ScrollView>["onScroll"]
     restoredRowKey: string | null
     onRestoreFocus: () => void
-    openRow: (source: TVHomeRowSource, rowKey: string) => void
+    openRow: (source: HomeRowSource, rowKey: string) => void
 }
 
 function TVHomeContent({
@@ -658,7 +658,7 @@ function TVHomeItemView({
                                 onMediaPress={shelf.onMediaPress}
                                 first={index === 0 && shelfIndex === 0}
                                 navOnUp={navOnUp && shelfIndex === 0}
-                                limit={TV_HOME_ROW_LIMIT}
+                                limit={HOME_ROW_LIMIT}
                                 seeAll={{
                                     total: shelf.media.length,
                                     onPress: () => openRow({
@@ -690,7 +690,7 @@ function TVHomeItemView({
                                 hideLibraryBadge
                                 first={index === 0 && shelfIndex === 0}
                                 navOnUp={navOnUp && shelfIndex === 0}
-                                limit={TV_HOME_ROW_LIMIT}
+                                limit={HOME_ROW_LIMIT}
                                 seeAll={{
                                     total: shelf.media.length,
                                     onPress: () => openRow(getMyListRowSource(shelf), rowKey),
@@ -721,7 +721,7 @@ function TVHomeItemView({
                     onMediaPress={localShelf.onMediaPress}
                     first={index === 0}
                     navOnUp={navOnUp}
-                    limit={TV_HOME_ROW_LIMIT}
+                    limit={HOME_ROW_LIMIT}
                     seeAll={{
                         total: localShelf.media.length,
                         onPress: () => openRow({ kind: "local", title }, rowKey),
@@ -742,7 +742,7 @@ function TVHomeItemView({
                     showAudienceScore
                     first={index === 0}
                     navOnUp={navOnUp}
-                    limit={TV_HOME_ROW_LIMIT}
+                    limit={HOME_ROW_LIMIT}
                     seeAll={{
                         total: recentlyAired.length,
                         onPress: () => openRow({ kind: "recently-aired", title }, rowKey),
@@ -763,7 +763,7 @@ function TVHomeItemView({
                     showAudienceScore
                     first={index === 0}
                     navOnUp={navOnUp}
-                    limit={TV_HOME_ROW_LIMIT}
+                    limit={HOME_ROW_LIMIT}
                     seeAll={{
                         total: missedSequels.length,
                         onPress: () => openRow({ kind: "missed-sequels", title }, rowKey),
@@ -818,7 +818,7 @@ function getLibraryShelvesForHomeItem(item: Models_HomeItem, shelves: Shelf[]) {
     return libraryShelves.filter(shelf => statuses.includes(shelf.key))
 }
 
-function getMyListRowSource(shelf: Shelf): TVHomeRowSource {
+function getMyListRowSource(shelf: Shelf): HomeRowSource {
     const customListName = shelf.key.startsWith("custom-")
         ? shelf.key.slice("custom-".length)
         : undefined
@@ -920,7 +920,7 @@ function TVHomeAnimeCarousel({
     navOnUp?: boolean
     restoredRowKey: string | null
     onRestoreFocus: () => void
-    openRow: (source: TVHomeRowSource, rowKey: string) => void
+    openRow: (source: HomeRowSource, rowKey: string) => void
 }) {
     const variables = React.useMemo(() => getAnimeCarouselVariables(item), [item])
     const { data, isLoading } = useAnilistListAnime(variables, true)
@@ -940,7 +940,7 @@ function TVHomeAnimeCarousel({
             showAudienceScore
             first={first}
             navOnUp={navOnUp}
-            limit={TV_HOME_ROW_LIMIT}
+            limit={HOME_ROW_LIMIT}
             seeAll={{
                 total: media.length,
                 onPress: () => openRow({ kind: "anime-carousel", title, homeItemId: item.id }, rowKey),

@@ -2,10 +2,10 @@ import assert from "node:assert/strict"
 import { beforeEach, describe, it } from "node:test"
 import type { AL_AnimeCollection, AL_BaseAnime } from "../src/api/generated/types.ts"
 import {
-    TV_HOME_ROW_LIMIT,
-    parseTVHomeRowSource,
-    toTVHomeRowRouteParams,
-} from "../src/lib/tv/tv-home-row-source.ts"
+    HOME_ROW_LIMIT,
+    parseHomeRowSource,
+    toHomeRowRouteParams,
+} from "../src/lib/home/home-row-source.ts"
 import { selectMyListMedia } from "../src/lib/tv/tv-home-row-media.ts"
 import {
     TV_HOME_FOCUS_TTL_MS,
@@ -14,7 +14,7 @@ import {
     rememberTVHomeRowFocus,
 } from "../src/lib/tv/tv-home-focus.ts"
 
-describe("TV home row source", () => {
+describe("Home row source", () => {
     it("round-trips every supported row through route params", () => {
         const sources = [
             { kind: "library" as const, title: "Currently watching", status: "CURRENT" },
@@ -27,27 +27,48 @@ describe("TV home row source", () => {
         ]
 
         for (const source of sources) {
-            assert.deepEqual(parseTVHomeRowSource(toTVHomeRowRouteParams(source)), source)
+            assert.deepEqual(parseHomeRowSource(toHomeRowRouteParams(source)), source)
         }
     })
 
+    it("round-trips the phone's recently-aired window so page 1 is reused", () => {
+        const source = {
+            kind: "recently-aired" as const,
+            title: "Aired Recently",
+            now: 1_729_000_000,
+        }
+
+        assert.deepEqual(parseHomeRowSource(toHomeRowRouteParams(source)), source)
+    })
+
+    it("drops a malformed window instead of asking for the wrong one", () => {
+        assert.deepEqual(
+            parseHomeRowSource({ kind: "recently-aired", title: "Aired Recently", now: "not-a-number" }),
+            { kind: "recently-aired", title: "Aired Recently" },
+        )
+        assert.deepEqual(
+            parseHomeRowSource({ kind: "recently-aired", title: "Aired Recently", now: "-1" }),
+            { kind: "recently-aired", title: "Aired Recently" },
+        )
+    })
+
     it("rejects a row without the selector its fetch needs", () => {
-        assert.equal(parseTVHomeRowSource({ kind: "library", title: "List" }), null)
-        assert.equal(parseTVHomeRowSource({ kind: "my-list", title: "List" }), null)
-        assert.equal(parseTVHomeRowSource({ kind: "anime-carousel", title: "Anime" }), null)
-        assert.equal(parseTVHomeRowSource({ kind: "mystery", title: "Nope" }), null)
-        assert.equal(parseTVHomeRowSource(null), null)
+        assert.equal(parseHomeRowSource({ kind: "library", title: "List" }), null)
+        assert.equal(parseHomeRowSource({ kind: "my-list", title: "List" }), null)
+        assert.equal(parseHomeRowSource({ kind: "anime-carousel", title: "Anime" }), null)
+        assert.equal(parseHomeRowSource({ kind: "mystery", title: "Nope" }), null)
+        assert.equal(parseHomeRowSource(null), null)
     })
 
     it("accepts repeated params and falls back to the selector as a title", () => {
         assert.deepEqual(
-            parseTVHomeRowSource({ kind: ["library", "ignored"], title: ["", "x"], status: "CURRENT" }),
+            parseHomeRowSource({ kind: ["library", "ignored"], title: ["", "x"], status: "CURRENT" }),
             { kind: "library", title: "CURRENT", status: "CURRENT" },
         )
     })
 
-    it("keeps the row cap at 12", () => {
-        assert.equal(TV_HOME_ROW_LIMIT, 12)
+    it("keeps the shared row cap at 12", () => {
+        assert.equal(HOME_ROW_LIMIT, 12)
     })
 })
 

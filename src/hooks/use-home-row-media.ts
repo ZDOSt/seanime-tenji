@@ -6,18 +6,18 @@ import { useDiscoverRecentlyAired } from "@/components/features/discover/discove
 import { useAnimeLibraryCollection } from "@/hooks/use-anime-library-collection"
 import { getAnimeCarouselVariables } from "@/lib/home/anime-carousel-query"
 import { normalizeTVHomeItems } from "@/lib/home/home-items"
+import { mergeHomeRowPages } from "@/lib/home/home-row-paging"
+import type { HomeRowSource } from "@/lib/home/home-row-source"
 import { useServerLocalAnimeRecords } from "@/lib/offline"
 import { buildServerLocalHomeRow } from "@/lib/offline/server-local-row"
-import { mergeTVHomeRowPages } from "@/lib/tv/tv-home-row-paging"
 import { selectMyListMedia } from "@/lib/tv/tv-home-row-media"
-import type { TVHomeRowSource } from "@/lib/tv/tv-home-row-source"
 import type { TVMediaMeta } from "@/lib/tv/tv-media-meta"
 import {
     useAnimeCarouselMorePages,
     useRecentlyAiredMorePages,
-    type TVHomeRowMorePages,
-    type TVHomeRowPageOne,
-} from "@/hooks/use-tv-home-row-pages"
+    type HomeRowMorePages,
+    type HomeRowPageOne,
+} from "@/hooks/use-home-row-pages"
 import * as React from "react"
 
 const EMPTY_MEDIA: AL_BaseAnime[] = []
@@ -29,17 +29,17 @@ const EMPTY_LOCAL_ROW: ReturnType<typeof buildServerLocalHomeRow> = {
 }
 
 const NOOP = () => undefined
-const EMPTY_MORE: TVHomeRowMorePages = {
+const EMPTY_MORE: HomeRowMorePages = {
     items: EMPTY_MEDIA,
     canLoadMore: false,
     isLoadingMore: false,
     loadMore: NOOP,
 }
 
-export type TVHomeRowMedia = {
+export type HomeRowMedia = {
     media: AL_BaseAnime[]
     isLoading: boolean
-    /** Whether the grid may append another page right now. */
+    /** Whether the list may append another page right now. */
     canLoadMore: boolean
     isLoadingMore: boolean
     /** Requests the next page; a no-op for finite rows. */
@@ -49,22 +49,23 @@ export type TVHomeRowMedia = {
 }
 
 /**
- * Rebuilds one TV home row's complete media list from the row source.
+ * Rebuilds one home row's complete media list from the row source.
  *
  * Every underlying query is the same hook the home screen uses; only the one
- * matching the source is enabled, so opening a grid refetches at most that
+ * matching the source is enabled, so opening a list refetches at most that
  * row's own data (and usually reuses the home screen's cache).
  */
-export function useTVHomeRowMedia(source: TVHomeRowSource | null): TVHomeRowMedia {
+export function useHomeRowMedia(source: HomeRowSource | null): HomeRowMedia {
     const kind = source?.kind
     const status = source?.status
     const customListName = source?.customListName
     const homeItemId = source?.homeItemId
+    const now = source?.now
 
     const library = useAnimeLibraryCollection({ enabled: kind === "library" })
     const rawList = useGetRawAnimeCollection(kind === "my-list")
     const localRecords = useServerLocalAnimeRecords()
-    const recentlyAired = useDiscoverRecentlyAired(kind === "recently-aired")
+    const recentlyAired = useDiscoverRecentlyAired(kind === "recently-aired", now)
     const missedSequels = useAnilistListMissedSequels(kind === "missed-sequels")
     const homeItemsQuery = useGetHomeItems({ enabled: kind === "anime-carousel" })
 
@@ -108,7 +109,7 @@ export function useTVHomeRowMedia(source: TVHomeRowSource | null): TVHomeRowMedi
     ), [carousel.data?.Page?.media])
 
     // Page 1 stays the home row's query; these hooks only append pages after it.
-    const carouselPageOne = React.useMemo<TVHomeRowPageOne>(() => ({
+    const carouselPageOne = React.useMemo<HomeRowPageOne>(() => ({
         itemCount: carousel.data?.Page?.media?.length ?? null,
         hasNextPage: carousel.data?.Page?.pageInfo?.hasNextPage,
     }), [carousel.data])
@@ -119,7 +120,7 @@ export function useTVHomeRowMedia(source: TVHomeRowSource | null): TVHomeRowMedi
         kind === "anime-carousel",
     )
 
-    const recentlyAiredPageOne = React.useMemo<TVHomeRowPageOne>(() => ({
+    const recentlyAiredPageOne = React.useMemo<HomeRowPageOne>(() => ({
         itemCount: recentlyAired.data?.Page?.airingSchedules?.length ?? null,
         hasNextPage: recentlyAired.data?.Page?.pageInfo?.hasNextPage,
     }), [recentlyAired.data])
@@ -131,12 +132,12 @@ export function useTVHomeRowMedia(source: TVHomeRowSource | null): TVHomeRowMedi
     )
 
     const carouselPagedMedia = React.useMemo(
-        () => mergeTVHomeRowPages([carouselMedia, carouselMore.items]),
+        () => mergeHomeRowPages([carouselMedia, carouselMore.items]),
         [carouselMedia, carouselMore.items],
     )
 
     const recentlyAiredPagedMedia = React.useMemo(
-        () => mergeTVHomeRowPages([recentlyAired.media, recentlyAiredMore.items]),
+        () => mergeHomeRowPages([recentlyAired.media, recentlyAiredMore.items]),
         [recentlyAired.media, recentlyAiredMore.items],
     )
 

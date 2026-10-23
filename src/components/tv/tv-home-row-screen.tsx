@@ -1,13 +1,13 @@
 import type { AL_BaseAnime } from "@/api/generated/types"
 import { TVMediaGrid } from "@/components/tv/tv-media-grid"
 import { TV, tvSize } from "@/components/tv/tv-scale"
-import { useTVHomeRowMedia } from "@/hooks/use-tv-home-row-media"
-import type { TVHomeRowKind, TVHomeRowSource } from "@/lib/tv/tv-home-row-source"
+import { useHomeRowMedia } from "@/hooks/use-home-row-media"
+import type { HomeRowKind, HomeRowSource } from "@/lib/home/home-row-source"
 import { router } from "expo-router"
 import * as React from "react"
 import { ActivityIndicator, Text, TVFocusGuideView, View } from "react-native"
 
-const EMPTY_COPY: Record<TVHomeRowKind, { title: string, text: string }> = {
+const EMPTY_COPY: Record<HomeRowKind, { title: string, text: string }> = {
     "library": {
         title: "Nothing in this list",
         text: "Add a title to this status from Discover or the phone app.",
@@ -59,7 +59,7 @@ function LoadingState() {
  * The route only carries the row source identifiers; this component re-runs
  * the same query the home screen used for that row.
  */
-export function TVHomeRowScreen({ source }: { source: TVHomeRowSource | null }) {
+export function TVHomeRowScreen({ source }: { source: HomeRowSource | null }) {
     const {
         media,
         isLoading,
@@ -68,7 +68,7 @@ export function TVHomeRowScreen({ source }: { source: TVHomeRowSource | null }) 
         loadMore: requestMore,
         badgeById,
         metaById,
-    } = useTVHomeRowMedia(source)
+    } = useHomeRowMedia(source)
     const loading = isLoading && media.length === 0
     const emptyCopy = source ? EMPTY_COPY[source.kind] : INVALID_SOURCE_COPY
     const showAudienceScore = source?.kind === "recently-aired"

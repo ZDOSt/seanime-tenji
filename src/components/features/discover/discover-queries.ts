@@ -80,10 +80,16 @@ export function getRecentlyAiredVariables(
     }
 }
 
-export function useDiscoverRecentlyAired(enabled: boolean = true) {
-    // One timestamp per mount: the grid reuses it for later pages so every page
+/**
+ * `now` is the page-1 timestamp in seconds. A "See all" list passes the
+ * row's timestamp back in so it reuses the exact same 14-day window (and the
+ * row's cached page 1) instead of opening a new query.
+ */
+export function useDiscoverRecentlyAired(enabled: boolean = true, nowOverride?: number) {
+    // One timestamp per mount: the list reuses it for later pages so every page
     // asks about the exact same airing window.
-    const [now] = React.useState(() => Math.floor(Date.now() / 1000))
+    const [mountedNow] = React.useState(() => Math.floor(Date.now() / 1000))
+    const now = nowOverride ?? mountedNow
     const query = useAnilistListRecentAiringAnime(getRecentlyAiredVariables(now), enabled)
     const media = React.useMemo(() => getRecentAnime(query.data?.Page?.airingSchedules),
         [query.data?.Page?.airingSchedules])

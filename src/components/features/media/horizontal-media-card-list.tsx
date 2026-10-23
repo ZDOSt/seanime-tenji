@@ -3,6 +3,9 @@ import { __media_listPageContentAtom } from "@/atoms/media-list"
 import { MediaEntryCard } from "@/components/features/media/media-entry-card"
 import { Button } from "@/components/ui/button"
 import { Text } from "@/components/ui/text"
+import type { HomeRowSource } from "@/lib/home/home-row-source"
+import { toHomeRowRouteParams } from "@/lib/home/home-row-source"
+import { isHomeRowPageable } from "@/lib/home/home-row-paging"
 import { Ionicons } from "@/lib/icons/Ionicons"
 import { buildMediaEntryHref, getMediaEntryKind } from "@/lib/media-entry-route"
 import { getHorizontalCardRenderCount, getHorizontalMediaCardRowHeight, getHorizontalMediaCardWidth } from "@/lib/responsive-card-layout"
@@ -24,6 +27,13 @@ type HorizontalMediaCardListProps<T extends "anime" | "manga"> = {
     showAudienceScore?: boolean
     hideCount?: boolean
     hideLibraryBadge?: boolean
+    /**
+     * Row identity for "See all", when this row can append pages.
+     *
+     * Only pageable kinds (`anime-carousel`, `recently-aired`) should pass one;
+     * finite rows keep handing their media array to the list screen unchanged.
+     */
+    rowSource?: HomeRowSource
 }
 
 export function HorizontalMediaCardList<T extends "anime" | "manga">(props: HorizontalMediaCardListProps<T>) {
@@ -37,6 +47,7 @@ export function HorizontalMediaCardList<T extends "anime" | "manga">(props: Hori
         showAudienceScore = false,
         hideCount = false,
         hideLibraryBadge = false,
+        rowSource,
     } = props
 
     const { width: screenWidth } = useWindowDimensions()
@@ -55,6 +66,26 @@ export function HorizontalMediaCardList<T extends "anime" | "manga">(props: Hori
         [limit, media],
     )
 
+    const openMediaList = React.useCallback(() => {
+        setMediaListPageContent({
+            title,
+            type,
+            media,
+        })
+
+        if (rowSource && isHomeRowPageable(rowSource.kind)) {
+            // Only pageable rows carry their identity; the list screen re-runs
+            // their query so it can keep appending pages.
+            router.push({
+                pathname: "/(app)/(media)/media-list",
+                params: toHomeRowRouteParams(rowSource),
+            })
+            return
+        }
+
+        router.push("/(app)/(media)/media-list")
+    }, [media, rowSource, setMediaListPageContent, title, type])
+
     const keyExtractor = React.useCallback((item: AL_BaseAnime | AL_BaseManga, index: number) => `${item.id}-${index}`, [])
 
     const getItemLayout = React.useCallback((_: ArrayLike<AL_BaseAnime | AL_BaseManga> | null | undefined, index: number) => ({
@@ -72,14 +103,7 @@ export function HorizontalMediaCardList<T extends "anime" | "manga">(props: Hori
                 >
                     <Button
                         variant="secondary" className="text-xl text-muted-foreground p-4"
-                        onPress={() => {
-                            setMediaListPageContent({
-                                title,
-                                type,
-                                media,
-                            })
-                            router.push("/(app)/(media)/media-list")
-                        }}
+                        onPress={openMediaList}
                     >
                         <Text className="text-xl">
                             See all ({media.length})
@@ -118,7 +142,7 @@ export function HorizontalMediaCardList<T extends "anime" | "manga">(props: Hori
             }}
             hideLibraryBadge={hideLibraryBadge}
         />
-    }, [cardWidth, limit, media, onMediaPress, setMediaListPageContent, showAudienceScore, title, type, hideLibraryBadge])
+    }, [cardWidth, hideLibraryBadge, limit, media, onMediaPress, openMediaList, showAudienceScore, type])
 
     if (media.length === 0) return null
 
@@ -134,14 +158,7 @@ export function HorizontalMediaCardList<T extends "anime" | "manga">(props: Hori
 
                 {(media.length > limit) && <Button
                     variant="link" size="icon" className="text-lg text-muted-foreground"
-                    onPress={() => {
-                        setMediaListPageContent({
-                            title,
-                            type,
-                            media,
-                        })
-                        router.push("/(app)/(media)/media-list")
-                    }}
+                    onPress={openMediaList}
                 >
                     <Ionicons name="arrow-forward" size={18} colorClassName="accent-foreground" />
                 </Button>}

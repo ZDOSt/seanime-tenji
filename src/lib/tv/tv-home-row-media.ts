@@ -1,5 +1,5 @@
 import type { AL_AnimeCollection, AL_BaseAnime } from "@/api/generated/types"
-import type { TVHomeRowSource } from "@/lib/tv/tv-home-row-source"
+import type { HomeRowSource } from "@/lib/home/home-row-source"
 
 /**
  * Select the media for one "My lists" row from the raw AniList collection.
@@ -10,7 +10,7 @@ import type { TVHomeRowSource } from "@/lib/tv/tv-home-row-source"
  */
 export function selectMyListMedia(
     collection: AL_AnimeCollection | undefined,
-    source: Pick<TVHomeRowSource, "status" | "customListName">,
+    source: Pick<HomeRowSource, "status" | "customListName">,
 ): AL_BaseAnime[] {
     const lists = collection?.MediaListCollection?.lists ?? []
 

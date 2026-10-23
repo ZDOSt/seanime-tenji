@@ -1,3 +1,12 @@
+## v0.3.31 (TV + phone)
+
+- 🆕 **Phone "See all" lists now page too**, matching the TV: Trending and Aired Recently keep loading as you
+  scroll instead of stopping at 20 / 36
+- Finite rows (library, My Lists, downloads) are unchanged
+- The phone and TV now share one implementation of the row-source, paging rules and page hooks, so they
+  cannot drift apart again
+- 2 new tests (111 total)
+
 ## v0.3.30 (TV + phone)
 
 - 🏷️ **"N unwatched" badge** in Continue Watching when episodes are waiting, so you can tell "3 to watch"

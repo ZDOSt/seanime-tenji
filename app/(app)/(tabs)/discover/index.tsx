@@ -28,6 +28,7 @@ import { TVDiscoverScreen } from "@/components/tv/tv-discover-screen"
 import { COLORS } from "@/constants/colors"
 import { useDevScreenProfiler } from "@/hooks/use-dev-screen-profiler"
 import { useIOSScrollRefreshRateWorkaround } from "@/hooks/use-ios-scroll-refresh-rate-workaround"
+import type { HomeRowSource } from "@/lib/home/home-row-source"
 import { useIsServerConnected } from "@/lib/offline"
 import { getHorizontalMediaCardRowHeight, getHorizontalMediaCardWidth } from "@/lib/responsive-card-layout"
 import { SEARCH_MEDIA_GENRES } from "@/lib/search/search-constants"
@@ -360,6 +361,7 @@ function DiscoverHorizontalSection({
     sectionIndex,
     showAudienceScore,
     hideCount,
+    rowSource,
 }: {
     enabled: boolean
     isLoading: boolean
@@ -370,6 +372,8 @@ function DiscoverHorizontalSection({
     sectionIndex: number
     showAudienceScore?: boolean
     hideCount?: boolean
+    /** Only rows whose kind can append pages pass one. */
+    rowSource?: HomeRowSource
 }) {
     if (!enabled || isLoading) {
         return <DiscoverSectionSkeleton title={title} />
@@ -388,6 +392,7 @@ function DiscoverHorizontalSection({
             onMediaPress={onMediaPress as never}
             showAudienceScore={showAudienceScore}
             hideCount={hideCount}
+            rowSource={rowSource}
         />
     )
 }
@@ -427,7 +432,11 @@ function DiscoverAnimeSections({
         selectedTrendingGenre ? [selectedTrendingGenre] : undefined,
     )
     const { data: currentSeason, isLoading: currentSeasonLoading } = useDiscoverCurrentSeasonAnime(currentSeasonEnabled)
-    const { media: recentlyAiredMedia, isLoading: recentlyAiredLoading } = useDiscoverRecentlyAired(recentlyAiredEnabled)
+    const {
+        media: recentlyAiredMedia,
+        isLoading: recentlyAiredLoading,
+        now: recentlyAiredNow,
+    } = useDiscoverRecentlyAired(recentlyAiredEnabled)
     const { data: pastSeason, isLoading: pastSeasonLoading } = useDiscoverPastSeasonAnime(pastSeasonEnabled)
     const { data: missedSequels, isLoading: missedLoading } = useDiscoverMissedSequels(missedEnabled)
     const { data: upcoming, isLoading: upcomingLoading } = useDiscoverUpcomingAnime(upcomingEnabled)
@@ -505,6 +514,11 @@ function DiscoverAnimeSections({
                             onMediaPress={(m) => router.push(`/(app)/entry/anime/${m.id}`)}
                             showAudienceScore
                             hideCount
+                            rowSource={{
+                                kind: "recently-aired",
+                                title: "Aired Recently",
+                                now: recentlyAiredNow,
+                            }}
                         />
                     )
                 case "past-season":
@@ -568,7 +582,7 @@ function DiscoverAnimeSections({
         [currentSeasonEnabled, currentSeasonLoading, currentSeasonMedia, missedEnabled, missedLoading, missedMedia, moviesEnabled, moviesLoading,
             moviesMedia, onChangeTrendingGenre, pastSeasonEnabled, pastSeasonLoading, pastSeasonMedia, selectedTrendingGenre, trendingEnabled,
             trendingGenreOptions, trendingLoading, trendingMedia, upcomingEnabled, upcomingLoading, upcomingMedia, recentlyAiredEnabled,
-            recentlyAiredLoading, recentlyAiredMedia])
+            recentlyAiredLoading, recentlyAiredMedia, recentlyAiredNow])
 
     return (
         <Animated.FlatList

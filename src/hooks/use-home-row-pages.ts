@@ -10,30 +10,30 @@ import {
 } from "@/components/features/discover/discover-queries"
 import { ANIME_CAROUSEL_PAGE_SIZE } from "@/lib/home/anime-carousel-query"
 import {
-    canLoadTVHomeRowNextPage,
-    getNextTVHomeRowPageParam,
-    mergeTVHomeRowPages,
-    type TVHomeRowPageInfo,
-} from "@/lib/tv/tv-home-row-paging"
+    canLoadHomeRowNextPage,
+    getNextHomeRowPageParam,
+    mergeHomeRowPages,
+    type HomeRowPageInfo,
+} from "@/lib/home/home-row-paging"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import * as React from "react"
 
 /**
- * Extra pages for the TV "See all" grid.
+ * Extra pages for a home row's "See all" list.
  *
  * Page 1 always comes from the same query the home row used (so opening the
- * grid stays a cache hit). This hook only ever fetches page 2 and later, and
- * only after the user actually reaches the bottom of the grid — enabling the
+ * list stays a cache hit). This hook only ever fetches page 2 and later, and
+ * only after the user actually reaches the bottom of the list — enabling the
  * query is what requests the first extra page, so it must stay lazy.
  */
 
-export type TVHomeRowPageOne = {
+export type HomeRowPageOne = {
     /** Raw item count of page 1, before client-side filtering; null while loading. */
     itemCount: number | null
     hasNextPage?: boolean
 }
 
-export type TVHomeRowMorePages = {
+export type HomeRowMorePages = {
     /** Appended items, deduplicated across appended pages. */
     items: AL_BaseAnime[]
     canLoadMore: boolean
@@ -41,14 +41,14 @@ export type TVHomeRowMorePages = {
     loadMore: () => void
 }
 
-type TVHomeRowFetchedPage = {
+type HomeRowFetchedPage = {
     items: AL_BaseAnime[]
     /** Raw items returned, used for the "short page = done" rule. */
     itemCount: number
-    pageInfo?: TVHomeRowPageInfo
+    pageInfo?: HomeRowPageInfo
 }
 
-function useTVHomeRowMorePages({
+function useHomeRowMorePages({
     kind,
     queryKey,
     enabled,
@@ -60,9 +60,9 @@ function useTVHomeRowMorePages({
     queryKey: readonly unknown[]
     enabled: boolean
     pageSize: number
-    pageOne: TVHomeRowPageOne
-    fetchPage: (page: number) => Promise<TVHomeRowFetchedPage>
-}): TVHomeRowMorePages {
+    pageOne: HomeRowPageOne
+    fetchPage: (page: number) => Promise<HomeRowFetchedPage>
+}): HomeRowMorePages {
     const [armed, setArmed] = React.useState(false)
     const fetchPageRef = React.useRef(fetchPage)
     fetchPageRef.current = fetchPage
@@ -71,7 +71,7 @@ function useTVHomeRowMorePages({
     // settles.
     const requestedPageRef = React.useRef<number | null>(null)
 
-    const canStart = enabled && canLoadTVHomeRowNextPage({
+    const canStart = enabled && canLoadHomeRowNextPage({
         kind,
         itemCount: pageOne.itemCount,
         requestedPageSize: pageSize,
@@ -84,7 +84,7 @@ function useTVHomeRowMorePages({
         enabled: canStart && armed,
         initialPageParam: 2,
         queryFn: ({ pageParam }) => fetchPageRef.current(pageParam),
-        getNextPageParam: (lastPage, _allPages, lastPageParam) => getNextTVHomeRowPageParam(
+        getNextPageParam: (lastPage, _allPages, lastPageParam) => getNextHomeRowPageParam(
             lastPage,
             lastPageParam,
             pageSize,
@@ -92,7 +92,7 @@ function useTVHomeRowMorePages({
     })
 
     const items = React.useMemo(
-        () => mergeTVHomeRowPages(query.data?.pages.map(page => page.items) ?? []),
+        () => mergeHomeRowPages(query.data?.pages.map(page => page.items) ?? []),
         [query.data?.pages],
     )
 
@@ -138,11 +138,11 @@ function useTVHomeRowMorePages({
 /** Extra `anime-carousel` pages, built from the row's page-1 variables. */
 export function useAnimeCarouselMorePages(
     variables: AnilistListAnime_Variables | undefined,
-    pageOne: TVHomeRowPageOne,
+    pageOne: HomeRowPageOne,
     enabled: boolean,
-): TVHomeRowMorePages {
+): HomeRowMorePages {
     const serverUrl = useServerUrl()
-    const fetchPage = React.useCallback(async (page: number): Promise<TVHomeRowFetchedPage> => {
+    const fetchPage = React.useCallback(async (page: number): Promise<HomeRowFetchedPage> => {
         if (!variables) return { items: [], itemCount: 0 }
 
         const result = await buildSeaQuery<AL_ListAnime>({
@@ -160,9 +160,9 @@ export function useAnimeCarouselMorePages(
         }
     }, [serverUrl, variables])
 
-    return useTVHomeRowMorePages({
+    return useHomeRowMorePages({
         kind: "anime-carousel",
-        queryKey: ["tv-home-row-more", "anime-carousel", variables, serverUrl],
+        queryKey: ["home-row-more", "anime-carousel", variables, serverUrl],
         enabled: enabled && !!variables && !!serverUrl,
         pageSize: ANIME_CAROUSEL_PAGE_SIZE,
         pageOne,
@@ -178,11 +178,11 @@ export function useAnimeCarouselMorePages(
  */
 export function useRecentlyAiredMorePages(
     now: number | undefined,
-    pageOne: TVHomeRowPageOne,
+    pageOne: HomeRowPageOne,
     enabled: boolean,
-): TVHomeRowMorePages {
+): HomeRowMorePages {
     const serverUrl = useServerUrl()
-    const fetchPage = React.useCallback(async (page: number): Promise<TVHomeRowFetchedPage> => {
+    const fetchPage = React.useCallback(async (page: number): Promise<HomeRowFetchedPage> => {
         if (!now) return { items: [], itemCount: 0 }
 
         const result = await buildSeaQuery<AL_ListRecentAnime>({
@@ -200,9 +200,9 @@ export function useRecentlyAiredMorePages(
         }
     }, [now, serverUrl])
 
-    return useTVHomeRowMorePages({
+    return useHomeRowMorePages({
         kind: "recently-aired",
-        queryKey: ["tv-home-row-more", "recently-aired", now, serverUrl],
+        queryKey: ["home-row-more", "recently-aired", now, serverUrl],
         enabled: enabled && !!now && !!serverUrl,
         pageSize: RECENTLY_AIRED_PAGE_SIZE,
         pageOne,
