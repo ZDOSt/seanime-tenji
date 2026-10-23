@@ -1,3 +1,10 @@
+## v0.3.29 (TV; phone shares the version)
+
+- 🆕 **"See all" grids now page forever.** Trending and Aired Recently load the next page when the D-pad
+  reaches the last row, appending results without moving focus
+- Finite rows (library, My Lists, downloads) are unchanged
+- 18 new tests for the paging rules (106 total)
+
 ## v0.3.28 (phones/tablets and Android TV)
 
 - 🆕 **TV home rows now have "See all"**, mirroring the phone: each row shows up to 12 and ends with a

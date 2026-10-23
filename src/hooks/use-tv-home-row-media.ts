@@ -8,9 +8,16 @@ import { getAnimeCarouselVariables } from "@/lib/home/anime-carousel-query"
 import { normalizeTVHomeItems } from "@/lib/home/home-items"
 import { useServerLocalAnimeRecords } from "@/lib/offline"
 import { buildServerLocalHomeRow } from "@/lib/offline/server-local-row"
+import { mergeTVHomeRowPages } from "@/lib/tv/tv-home-row-paging"
 import { selectMyListMedia } from "@/lib/tv/tv-home-row-media"
 import type { TVHomeRowSource } from "@/lib/tv/tv-home-row-source"
 import type { TVMediaMeta } from "@/lib/tv/tv-media-meta"
+import {
+    useAnimeCarouselMorePages,
+    useRecentlyAiredMorePages,
+    type TVHomeRowMorePages,
+    type TVHomeRowPageOne,
+} from "@/hooks/use-tv-home-row-pages"
 import * as React from "react"
 
 const EMPTY_MEDIA: AL_BaseAnime[] = []
@@ -21,9 +28,22 @@ const EMPTY_LOCAL_ROW: ReturnType<typeof buildServerLocalHomeRow> = {
     metaById: new Map(),
 }
 
+const NOOP = () => undefined
+const EMPTY_MORE: TVHomeRowMorePages = {
+    items: EMPTY_MEDIA,
+    canLoadMore: false,
+    isLoadingMore: false,
+    loadMore: NOOP,
+}
+
 export type TVHomeRowMedia = {
     media: AL_BaseAnime[]
     isLoading: boolean
+    /** Whether the grid may append another page right now. */
+    canLoadMore: boolean
+    isLoadingMore: boolean
+    /** Requests the next page; a no-op for finite rows. */
+    loadMore: () => void
     badgeById?: ReadonlyMap<number, string>
     metaById?: ReadonlyMap<number, TVMediaMeta>
 }
@@ -87,6 +107,39 @@ export function useTVHomeRowMedia(source: TVHomeRowSource | null): TVHomeRowMedi
         carousel.data?.Page?.media?.filter(Boolean) as AL_BaseAnime[] ?? EMPTY_MEDIA
     ), [carousel.data?.Page?.media])
 
+    // Page 1 stays the home row's query; these hooks only append pages after it.
+    const carouselPageOne = React.useMemo<TVHomeRowPageOne>(() => ({
+        itemCount: carousel.data?.Page?.media?.length ?? null,
+        hasNextPage: carousel.data?.Page?.pageInfo?.hasNextPage,
+    }), [carousel.data])
+
+    const carouselMore = useAnimeCarouselMorePages(
+        carouselVariables,
+        carouselPageOne,
+        kind === "anime-carousel",
+    )
+
+    const recentlyAiredPageOne = React.useMemo<TVHomeRowPageOne>(() => ({
+        itemCount: recentlyAired.data?.Page?.airingSchedules?.length ?? null,
+        hasNextPage: recentlyAired.data?.Page?.pageInfo?.hasNextPage,
+    }), [recentlyAired.data])
+
+    const recentlyAiredMore = useRecentlyAiredMorePages(
+        recentlyAired.now,
+        recentlyAiredPageOne,
+        kind === "recently-aired",
+    )
+
+    const carouselPagedMedia = React.useMemo(
+        () => mergeTVHomeRowPages([carouselMedia, carouselMore.items]),
+        [carouselMedia, carouselMore.items],
+    )
+
+    const recentlyAiredPagedMedia = React.useMemo(
+        () => mergeTVHomeRowPages([recentlyAired.media, recentlyAiredMore.items]),
+        [recentlyAired.media, recentlyAiredMore.items],
+    )
+
     const media = kind === "library"
         ? libraryMedia
         : kind === "my-list"
@@ -94,11 +147,11 @@ export function useTVHomeRowMedia(source: TVHomeRowSource | null): TVHomeRowMedi
             : kind === "local"
                 ? localRow.media
                 : kind === "recently-aired"
-                    ? recentlyAired.media
+                    ? recentlyAiredPagedMedia
                     : kind === "missed-sequels"
                         ? missedMedia
                         : kind === "anime-carousel"
-                            ? carouselMedia
+                            ? carouselPagedMedia
                             : EMPTY_MEDIA
 
     const isLoading = kind === "library"
@@ -113,9 +166,18 @@ export function useTVHomeRowMedia(source: TVHomeRowSource | null): TVHomeRowMedi
                         ? homeItemsQuery.isLoading || carousel.isLoading
                         : false
 
+    const more = kind === "anime-carousel"
+        ? carouselMore
+        : kind === "recently-aired"
+            ? recentlyAiredMore
+            : EMPTY_MORE
+
     return {
         media,
         isLoading,
+        canLoadMore: more.canLoadMore,
+        isLoadingMore: more.isLoadingMore,
+        loadMore: more.loadMore,
         badgeById: kind === "local" ? localRow.badgeById : undefined,
         metaById: kind === "local" ? localRow.metaById : undefined,
     }

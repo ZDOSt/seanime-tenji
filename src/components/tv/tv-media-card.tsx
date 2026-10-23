@@ -30,6 +30,8 @@ type TVMediaCardProps = {
     hideProgress?: boolean
     hideLibraryBadge?: boolean
     navOnUp?: boolean
+    /** Called when the card gains D-pad focus; the grid uses it to page. */
+    onFocus?: () => void
 }
 
 export const TVMediaCard = React.memo(function TVMediaCard({
@@ -46,6 +48,7 @@ export const TVMediaCard = React.memo(function TVMediaCard({
     hideProgress,
     hideLibraryBadge,
     navOnUp = false,
+    onFocus,
 }: TVMediaCardProps) {
     const focusState = useTVFocus(1.075, mediaTitle(media))
     const navDestination = useTVNavigationDestination()
@@ -72,7 +75,10 @@ export const TVMediaCard = React.memo(function TVMediaCard({
     return (
         <Pressable
             onPress={onPress}
-            onFocus={focusState.focus}
+            onFocus={() => {
+                focusState.focus()
+                onFocus?.()
+            }}
             onBlur={focusState.blur}
             hasTVPreferredFocus={isPreferred}
             nextFocusUp={navOnUp ? navDestination : undefined}

@@ -1,4 +1,5 @@
 import { AL_BaseAnime, AL_ListRecentAnime_Page_AiringSchedules, AL_MediaSeason } from "@/api/generated/types"
+import type { AnilistListRecentAiringAnime_Variables } from "@/api/generated/endpoint.types"
 import { useAnilistListAnime, useAnilistListMissedSequels, useAnilistListRecentAiringAnime } from "@/api/hooks/anilist.hooks"
 import { useAnilistListManga } from "@/api/hooks/manga.hooks"
 import React from "react"
@@ -61,20 +62,33 @@ export function getRecentAnime(schedules: AL_ListRecentAnime_Page_AiringSchedule
 }
 
 
-export function useDiscoverRecentlyAired(enabled: boolean = true) {
-    const [now] = React.useState(() => Math.floor(Date.now() / 1000))
-    const query = useAnilistListRecentAiringAnime({
-        page: 1,
-        perPage: 50,
+/** Airing schedules per page; fixed so the home row and its "See all" grid agree. */
+export const RECENTLY_AIRED_PAGE_SIZE = 50
+
+/** AniList variables for one page of the recently-aired window (last 14 days). */
+export function getRecentlyAiredVariables(
+    now: number,
+    page: number = 1,
+): AnilistListRecentAiringAnime_Variables {
+    return {
+        page,
+        perPage: RECENTLY_AIRED_PAGE_SIZE,
         airingAt_greater: now - (14 * 24 * 60 * 60),
         airingAt_lesser: now,
         notYetAired: false,
         sort: ["TIME_DESC"],
-    }, enabled)
+    }
+}
+
+export function useDiscoverRecentlyAired(enabled: boolean = true) {
+    // One timestamp per mount: the grid reuses it for later pages so every page
+    // asks about the exact same airing window.
+    const [now] = React.useState(() => Math.floor(Date.now() / 1000))
+    const query = useAnilistListRecentAiringAnime(getRecentlyAiredVariables(now), enabled)
     const media = React.useMemo(() => getRecentAnime(query.data?.Page?.airingSchedules),
         [query.data?.Page?.airingSchedules])
 
-    return { ...query, media }
+    return { ...query, media, now }
 }
 
 export function useDiscoverCurrentSeasonAnime(enabled: boolean = true) {

@@ -60,12 +60,30 @@ function LoadingState() {
  * the same query the home screen used for that row.
  */
 export function TVHomeRowScreen({ source }: { source: TVHomeRowSource | null }) {
-    const { media, isLoading, badgeById, metaById } = useTVHomeRowMedia(source)
+    const {
+        media,
+        isLoading,
+        canLoadMore,
+        isLoadingMore,
+        loadMore: requestMore,
+        badgeById,
+        metaById,
+    } = useTVHomeRowMedia(source)
     const loading = isLoading && media.length === 0
     const emptyCopy = source ? EMPTY_COPY[source.kind] : INVALID_SOURCE_COPY
     const showAudienceScore = source?.kind === "recently-aired"
         || source?.kind === "missed-sequels"
         || source?.kind === "anime-carousel"
+
+    // `hasTVPreferredFocus` on the first card is only needed for the opening
+    // focus. Once paging starts the grid grows enough to unmount/re-mount that
+    // card, and a re-mount must not steal focus from wherever the user is.
+    const [autoFocusFirst, setAutoFocusFirst] = React.useState(true)
+
+    const loadMore = React.useCallback(() => {
+        setAutoFocusFirst(false)
+        requestMore()
+    }, [requestMore])
 
     const openMedia = React.useCallback((item: AL_BaseAnime) => {
         if (source?.kind === "local") {
@@ -108,12 +126,16 @@ export function TVHomeRowScreen({ source }: { source: TVHomeRowSource | null }) 
         <TVMediaGrid
             media={media}
             header={header}
-            autoFocusFirst
+            autoFocusFirst={autoFocusFirst}
             showAudienceScore={showAudienceScore}
             hideLibraryBadge={source?.kind === "local"}
             badgeById={badgeById}
             metaById={metaById}
             onMediaPress={openMedia}
+            loadingMore={isLoadingMore}
+            // Page 1 only; both handlers are disabled once the row is exhausted.
+            onEndReached={canLoadMore ? loadMore : undefined}
+            onFocusLastRow={canLoadMore ? loadMore : undefined}
             emptyComponent={loading ? <LoadingState /> : undefined}
             emptyTitle={emptyCopy.title}
             emptyText={emptyCopy.text}

@@ -4,13 +4,20 @@ import { TV, tvSize } from "@/components/tv/tv-scale"
 import type { TVMediaMeta } from "@/lib/tv/tv-media-meta"
 import { router } from "expo-router"
 import * as React from "react"
-import { FlatList, Text, useWindowDimensions, View } from "react-native"
+import { ActivityIndicator, FlatList, Text, useWindowDimensions, View } from "react-native"
 
 type Props = {
     media: AL_BaseAnime[]
     query?: string
     loadingMore?: boolean
     onEndReached?: () => void
+    /**
+     * Fired when D-pad focus lands on the grid's last row.
+     *
+     * TV users have no scrollbar, so reaching the bottom with the D-pad is the
+     * "end reached" signal; touch scrolling still goes through `onEndReached`.
+     */
+    onFocusLastRow?: () => void
     onMediaPress?: (media: AL_BaseAnime) => void
     showAudienceScore?: boolean
     hideProgress?: boolean
@@ -31,6 +38,7 @@ export function TVMediaGrid({
     query,
     loadingMore,
     onEndReached,
+    onFocusLastRow,
     onMediaPress,
     showAudienceScore,
     hideProgress,
@@ -60,6 +68,10 @@ export function TVMediaGrid({
 
     const renderItem = React.useCallback(({ item, index }: { item: AL_BaseAnime; index: number }) => {
         const meta = metaById?.get(item.id)
+        // Reaching the last row with the D-pad is what a TV user does instead of
+        // scrolling; the card itself keeps focus while the next page appends.
+        const lastRowStart = Math.floor(Math.max(0, media.length - 1) / columns) * columns
+        const inLastRow = index >= lastRowStart
         return (
             <TVMediaCard
                 media={item}
@@ -73,10 +85,11 @@ export function TVMediaGrid({
                 listData={meta?.listData}
                 libraryData={meta?.libraryData}
                 nakamaLibraryData={meta?.nakamaLibraryData}
+                onFocus={inLastRow ? onFocusLastRow : undefined}
                 onPress={() => open(item)}
             />
         )
-    }, [autoFocusFirst, badgeById, cardWidth, hideLibraryBadge, hideProgress, metaById, open, showAudienceScore])
+    }, [autoFocusFirst, badgeById, cardWidth, hideLibraryBadge, hideProgress, media.length, metaById, onFocusLastRow, open, showAudienceScore, columns])
 
     return (
         <FlatList
@@ -128,7 +141,16 @@ export function TVMediaGrid({
                 </View>
             )}
             ListFooterComponent={loadingMore ? (
-                <View style={{ paddingVertical: tvSize(30), alignItems: "center" }}>
+                <View
+                    style={{
+                        paddingVertical: tvSize(30),
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: tvSize(12),
+                    }}
+                >
+                    <ActivityIndicator size="small" color="rgba(255,255,255,0.55)" />
                     <Text className="font-medium text-white/40" style={{ fontSize: tvSize(18) }}>
                         Loading more…
                     </Text>

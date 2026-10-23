@@ -45,20 +45,27 @@ function asMediaSeason(value: unknown): AL_MediaSeason | undefined {
         : undefined
 }
 
+/** Title count per page; fixed so home rows and their "See all" grid agree. */
+export const ANIME_CAROUSEL_PAGE_SIZE = 20
+
 /**
  * The AniList query for an `anime-carousel` home item.
  *
  * Shared by the TV home row and its full-screen "See all" grid so the two
- * always fetch the exact same page with the same query key.
+ * always fetch the exact same page with the same query key. `page` defaults to
+ * the row's first page; only the grid asks for the pages after it.
  */
-export function getAnimeCarouselVariables(item: Models_HomeItem): AnilistListAnime_Variables {
+export function getAnimeCarouselVariables(
+    item: Models_HomeItem,
+    page: number = 1,
+): AnilistListAnime_Variables {
     const options = getHomeItemOptions(item)
     const year = options.year
     const genres = getHomeItemStringArrayOption(item, "genres")
 
     return {
-        page: 1,
-        perPage: 20,
+        page,
+        perPage: ANIME_CAROUSEL_PAGE_SIZE,
         sort: [asMediaSort(options.sorting)],
         status: asMediaStatuses(options.status) ?? ["RELEASING", "FINISHED"],
         format: asMediaFormat(options.format),
