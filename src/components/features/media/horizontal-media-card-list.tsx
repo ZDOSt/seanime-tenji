@@ -30,8 +30,9 @@ type HorizontalMediaCardListProps<T extends "anime" | "manga"> = {
     /**
      * Row identity for "See all", when this row can append pages.
      *
-     * Only pageable kinds (`anime-carousel`, `recently-aired`) should pass one;
-     * finite rows keep handing their media array to the list screen unchanged.
+     * Only pageable kinds (the home AniList rows and the Discover anime rows)
+     * should pass one; finite rows keep handing their media array to the list
+     * screen unchanged.
      */
     rowSource?: HomeRowSource
 }

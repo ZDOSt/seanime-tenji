@@ -14,10 +14,12 @@ import {
 import { OfflineBanner } from "@/components/shared/offline-banner"
 import { TV, TVButton, TVHeroCarousel, type TVHeroItem, TVPageSkeleton, TVPillButton, TVShelf, tvSize } from "@/components/tv"
 import { cleanHtml, mediaTitle } from "@/lib/media-metadata"
+import { HOME_ROW_LIMIT, type HomeRowSource, toHomeRowRouteParams } from "@/lib/home/home-row-source"
 import { useIsServerConnected } from "@/lib/offline"
 import { SEARCH_MEDIA_GENRES } from "@/lib/search/search-constants"
+import { consumeTVHomeRowFocus, rememberTVHomeRowFocus } from "@/lib/tv/tv-home-focus"
 import Ionicons from "@expo/vector-icons/Ionicons"
-import { router, useIsFocused } from "expo-router"
+import { router, useFocusEffect, useIsFocused } from "expo-router"
 import * as React from "react"
 import { FlatList, Pressable, ScrollView, Text, TVFocusGuideView, View } from "react-native"
 
@@ -25,6 +27,8 @@ type Shelf = {
     key: string
     title: string
     media: AL_BaseAnime[]
+    /** Rows that can append pages also get a See all tile into the TV grid. */
+    source?: HomeRowSource
 }
 
 export function TVDiscoverScreen() {
@@ -33,6 +37,8 @@ export function TVDiscoverScreen() {
     const serverStatus = useServerStatus()
     const [genre, setGenre] = React.useState<string | null>(null)
     const [searchButton, setSearchButton] = React.useState<React.ElementRef<typeof Pressable> | null>(null)
+    const [restoredShelfKey, setRestoredShelfKey] = React.useState<string | null>(null)
+    const clearRestoredShelfKey = React.useCallback(() => setRestoredShelfKey(null), [])
     const trending = useDiscoverTrendingAnime(true, genre ? [genre] : undefined)
     const current = useDiscoverCurrentSeasonAnime()
     const recent = useDiscoverRecentlyAired()
@@ -41,6 +47,29 @@ export function TVDiscoverScreen() {
     const movies = useDiscoverTrendingMovies()
     const missed = useDiscoverMissedSequels()
     const hideScore = serverStatus?.settings?.anilist?.hideAudienceScore ?? false
+
+    useFocusEffect(React.useCallback(() => {
+        // Back from a full-screen row: put the D-pad focus back on the See all
+        // tile the user pressed, matching the TV home and library screens.
+        const shelfKey = consumeTVHomeRowFocus()
+        if (shelfKey) setRestoredShelfKey(shelfKey)
+    }, []))
+
+    // If the shelf's data never reaches the screen (or the row now fits
+    // without a See all tile), do not keep a stale restore target forever.
+    React.useEffect(() => {
+        if (!restoredShelfKey) return
+        const timer = setTimeout(clearRestoredShelfKey, 4000)
+        return () => clearTimeout(timer)
+    }, [clearRestoredShelfKey, restoredShelfKey])
+
+    const openShelf = React.useCallback((source: HomeRowSource, shelfKey: string) => {
+        rememberTVHomeRowFocus(shelfKey)
+        router.push({
+            pathname: "/(app)/(media)/tv-home-row",
+            params: toHomeRowRouteParams(source),
+        })
+    }, [])
 
     const trendingMedia = React.useMemo(() => trending.data?.Page?.media?.filter(Boolean) as AL_BaseAnime[] ?? [], [trending.data?.Page?.media])
 
@@ -67,48 +96,78 @@ export function TVDiscoverScreen() {
             }))
     ), [hideScore, trendingMedia])
 
-    const shelves = React.useMemo<Shelf[]>(() => [
+    const shelves = React.useMemo<Shelf[]>(() => ([
         {
             key: "trending",
             title: "Trending right now",
             media: trendingMedia,
+            source: {
+                kind: "discover-trending",
+                title: "Trending right now",
+                ...(genre ? { genre } : {}),
+            },
         },
         {
             key: "recent",
             title: "Aired recently",
             media: recent.media,
+            source: {
+                kind: "recently-aired",
+                title: "Aired recently",
+                now: recent.now,
+            },
         },
         {
             key: "season",
             title: `Top of ${getCurrentSeasonLabel()}`,
             media: current.data?.Page?.media?.filter(Boolean) as AL_BaseAnime[] ?? [],
+            source: {
+                kind: "discover-current-season",
+                title: `Top of ${getCurrentSeasonLabel()}`,
+            },
         },
         {
             key: "past-season",
             title: `Best of ${getPreviousSeasonLabel()}`,
             media: past.data?.Page?.media?.filter(Boolean) as AL_BaseAnime[] ?? [],
+            source: {
+                kind: "discover-past-season",
+                title: `Best of ${getPreviousSeasonLabel()}`,
+            },
         },
         {
             key: "upcoming",
             title: "Coming soon",
             media: upcoming.data?.Page?.media?.filter(Boolean) as AL_BaseAnime[] ?? [],
+            source: {
+                kind: "discover-upcoming",
+                title: "Coming soon",
+            },
         },
         {
             key: "movies",
             title: "Trending movies",
             media: movies.data?.Page?.media?.filter(Boolean) as AL_BaseAnime[] ?? [],
+            source: {
+                kind: "discover-movies",
+                title: "Trending movies",
+            },
         },
         {
             key: "missed",
             title: "You might have missed",
             media: missed.data ?? [],
+            // `AnilistListMissedSequels` is a plain array (no paging), so this
+            // shelf keeps showing its items without a See all tile.
         },
-    ].filter(shelf => shelf.media.length > 0), [
+    ] satisfies Shelf[]).filter(shelf => shelf.media.length > 0), [
         current.data?.Page?.media,
+        genre,
         missed.data,
         movies.data?.Page?.media,
         past.data?.Page?.media,
         recent.media,
+        recent.now,
         trendingMedia,
         upcoming.data?.Page?.media,
     ])
@@ -207,15 +266,25 @@ export function TVDiscoverScreen() {
                 </TVFocusGuideView>
             </View>
 
-            {shelves.map((shelf, index) => (
-                <TVShelf
-                    key={shelf.key}
-                    title={shelf.title}
-                    media={shelf.media}
-                    showAudienceScore
-                    first={heroItems.length === 0 && index === 0}
-                />
-            ))}
+            {shelves.map((shelf, index) => {
+                const source = shelf.source
+                return (
+                    <TVShelf
+                        key={shelf.key}
+                        title={shelf.title}
+                        media={shelf.media}
+                        showAudienceScore
+                        first={heroItems.length === 0 && index === 0}
+                        limit={source ? HOME_ROW_LIMIT : undefined}
+                        seeAll={source ? {
+                            total: shelf.media.length,
+                            onPress: () => openShelf(source, shelf.key),
+                            restoreFocus: restoredShelfKey === shelf.key,
+                            onRestoreFocus: clearRestoredShelfKey,
+                        } : undefined}
+                    />
+                )
+            })}
         </ScrollView>
     )
 }

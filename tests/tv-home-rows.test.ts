@@ -24,11 +24,32 @@ describe("Home row source", () => {
             { kind: "recently-aired" as const, title: "Aired recently" },
             { kind: "missed-sequels" as const, title: "You might have missed" },
             { kind: "anime-carousel" as const, title: "Anime", homeItemId: "item-1" },
+            { kind: "discover-trending" as const, title: "Trending Right Now" },
+            { kind: "discover-trending" as const, title: "Trending Right Now", genre: "Action" },
+            { kind: "discover-current-season" as const, title: "Top of Fall 2026" },
+            { kind: "discover-past-season" as const, title: "Best of Summer 2026" },
+            { kind: "discover-upcoming" as const, title: "Coming Soon" },
+            { kind: "discover-movies" as const, title: "Trending Movies" },
         ]
 
         for (const source of sources) {
             assert.deepEqual(parseHomeRowSource(toHomeRowRouteParams(source)), source)
         }
+    })
+
+    it("round-trips the Discover trending genre and drops a blank one", () => {
+        assert.deepEqual(
+            parseHomeRowSource({ kind: "discover-trending", title: "Trending", genre: "  Action " }),
+            { kind: "discover-trending", title: "Trending", genre: "Action" },
+        )
+        assert.deepEqual(
+            parseHomeRowSource({ kind: "discover-trending", title: "Trending", genre: "   " }),
+            { kind: "discover-trending", title: "Trending" },
+        )
+        assert.deepEqual(
+            parseHomeRowSource({ kind: "discover-trending" }),
+            { kind: "discover-trending", title: "Trending Right Now" },
+        )
     })
 
     it("round-trips the phone's recently-aired window so page 1 is reused", () => {

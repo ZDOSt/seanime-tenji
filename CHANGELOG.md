@@ -1,3 +1,11 @@
+## v0.3.32 (TV + phone)
+
+- 🆕 **Discover rows page as you scroll**, on phone and TV: Trending Right Now, Top of the season, Best of the
+  previous season, Coming Soon and Trending Movies all continue instead of stopping at 20
+- Phone "See all" lists page too (Trending, Aired Recently) — the TV and phone now share one implementation
+- Skipped, deliberately: "You Might Have Missed" (not a paginated list) and the manga rows (different media type)
+- 12 new tests (123 total)
+
 ## v0.3.31 (TV + phone)
 
 - 🆕 **Phone "See all" lists now page too**, matching the TV: Trending and Aired Recently keep loading as you

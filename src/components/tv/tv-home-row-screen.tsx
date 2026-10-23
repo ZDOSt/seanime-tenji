@@ -32,6 +32,26 @@ const EMPTY_COPY: Record<HomeRowKind, { title: string, text: string }> = {
         title: "No titles match this row",
         text: "Try changing the row's filters in the web client.",
     },
+    "discover-trending": {
+        title: "Nothing trending",
+        text: "AniList returned no trending titles for this filter right now.",
+    },
+    "discover-current-season": {
+        title: "No titles this season",
+        text: "AniList has no scored titles for the current season yet.",
+    },
+    "discover-past-season": {
+        title: "No titles last season",
+        text: "AniList has no scored titles for the previous season.",
+    },
+    "discover-upcoming": {
+        title: "Nothing announced",
+        text: "AniList has no upcoming titles matching this row right now.",
+    },
+    "discover-movies": {
+        title: "No trending movies",
+        text: "AniList returned no trending movies right now.",
+    },
 }
 
 const INVALID_SOURCE_COPY = {
@@ -54,10 +74,10 @@ function LoadingState() {
 }
 
 /**
- * Full-screen grid for one capped TV home row.
+ * Full-screen grid for one capped row from TV home or Discover.
  *
  * The route only carries the row source identifiers; this component re-runs
- * the same query the home screen used for that row.
+ * the same query the row's screen used.
  */
 export function TVHomeRowScreen({ source }: { source: HomeRowSource | null }) {
     const {
@@ -71,9 +91,13 @@ export function TVHomeRowScreen({ source }: { source: HomeRowSource | null }) {
     } = useHomeRowMedia(source)
     const loading = isLoading && media.length === 0
     const emptyCopy = source ? EMPTY_COPY[source.kind] : INVALID_SOURCE_COPY
+    // Discover shows audience scores on its own rows; keep the full-screen grid
+    // consistent with the row the user opened.
+    const isDiscoverRow = source?.kind.startsWith("discover-") ?? false
     const showAudienceScore = source?.kind === "recently-aired"
         || source?.kind === "missed-sequels"
         || source?.kind === "anime-carousel"
+        || isDiscoverRow
 
     // `hasTVPreferredFocus` on the first card is only needed for the opening
     // focus. Once paging starts the grid grows enough to unmount/re-mount that

@@ -4,6 +4,13 @@ import { useAnilistListAnime, useAnilistListMissedSequels, useGetRawAnimeCollect
 import { useGetHomeItems } from "@/api/hooks/status.hooks"
 import { useDiscoverRecentlyAired } from "@/components/features/discover/discover-queries"
 import { useAnimeLibraryCollection } from "@/hooks/use-anime-library-collection"
+import {
+    getDiscoverCurrentSeasonVariables,
+    getDiscoverMoviesVariables,
+    getDiscoverPastSeasonVariables,
+    getDiscoverTrendingVariables,
+    getDiscoverUpcomingVariables,
+} from "@/lib/discover/discover-row-query"
 import { getAnimeCarouselVariables } from "@/lib/home/anime-carousel-query"
 import { normalizeTVHomeItems } from "@/lib/home/home-items"
 import { mergeHomeRowPages } from "@/lib/home/home-row-paging"
@@ -14,6 +21,7 @@ import { selectMyListMedia } from "@/lib/tv/tv-home-row-media"
 import type { TVMediaMeta } from "@/lib/tv/tv-media-meta"
 import {
     useAnimeCarouselMorePages,
+    useDiscoverAnimeListMorePages,
     useRecentlyAiredMorePages,
     type HomeRowMorePages,
     type HomeRowPageOne,
@@ -49,11 +57,11 @@ export type HomeRowMedia = {
 }
 
 /**
- * Rebuilds one home row's complete media list from the row source.
+ * Rebuilds one row's complete media list from the row source.
  *
- * Every underlying query is the same hook the home screen uses; only the one
- * matching the source is enabled, so opening a list refetches at most that
- * row's own data (and usually reuses the home screen's cache).
+ * Every underlying query is the same hook the row's own screen uses; only the
+ * one matching the source is enabled, so opening a list refetches at most that
+ * row's own data (and usually reuses the screen's cache).
  */
 export function useHomeRowMedia(source: HomeRowSource | null): HomeRowMedia {
     const kind = source?.kind
@@ -61,6 +69,7 @@ export function useHomeRowMedia(source: HomeRowSource | null): HomeRowMedia {
     const customListName = source?.customListName
     const homeItemId = source?.homeItemId
     const now = source?.now
+    const genre = source?.genre
 
     const library = useAnimeLibraryCollection({ enabled: kind === "library" })
     const rawList = useGetRawAnimeCollection(kind === "my-list")
@@ -87,6 +96,30 @@ export function useHomeRowMedia(source: HomeRowSource | null): HomeRowMedia {
     const carousel = useAnilistListAnime(
         carouselVariables ?? EMPTY_CAROUSEL_VARIABLES,
         kind === "anime-carousel" && !!carouselVariables,
+    )
+
+    // The Discover rows are all `AnilistListAnime` queries, so they share one
+    // page-1 query and one paging hook; only the builders differ.
+    const discoverVariables = React.useMemo<AnilistListAnime_Variables | undefined>(() => {
+        switch (kind) {
+            case "discover-trending":
+                return getDiscoverTrendingVariables(genre ? [genre] : undefined)
+            case "discover-current-season":
+                return getDiscoverCurrentSeasonVariables()
+            case "discover-past-season":
+                return getDiscoverPastSeasonVariables()
+            case "discover-upcoming":
+                return getDiscoverUpcomingVariables()
+            case "discover-movies":
+                return getDiscoverMoviesVariables()
+            default:
+                return undefined
+        }
+    }, [genre, kind])
+
+    const discover = useAnilistListAnime(
+        discoverVariables ?? EMPTY_CAROUSEL_VARIABLES,
+        !!discoverVariables,
     )
 
     const libraryMedia = React.useMemo(() => {
@@ -120,6 +153,22 @@ export function useHomeRowMedia(source: HomeRowSource | null): HomeRowMedia {
         kind === "anime-carousel",
     )
 
+    const discoverMedia = React.useMemo(() => (
+        discover.data?.Page?.media?.filter(Boolean) as AL_BaseAnime[] ?? EMPTY_MEDIA
+    ), [discover.data?.Page?.media])
+
+    const discoverPageOne = React.useMemo<HomeRowPageOne>(() => ({
+        itemCount: discover.data?.Page?.media?.length ?? null,
+        hasNextPage: discover.data?.Page?.pageInfo?.hasNextPage,
+    }), [discover.data])
+
+    const discoverMore = useDiscoverAnimeListMorePages(
+        kind ?? "",
+        discoverVariables,
+        discoverPageOne,
+        !!discoverVariables,
+    )
+
     const recentlyAiredPageOne = React.useMemo<HomeRowPageOne>(() => ({
         itemCount: recentlyAired.data?.Page?.airingSchedules?.length ?? null,
         hasNextPage: recentlyAired.data?.Page?.pageInfo?.hasNextPage,
@@ -141,6 +190,11 @@ export function useHomeRowMedia(source: HomeRowSource | null): HomeRowMedia {
         [recentlyAired.media, recentlyAiredMore.items],
     )
 
+    const discoverPagedMedia = React.useMemo(
+        () => mergeHomeRowPages([discoverMedia, discoverMore.items]),
+        [discoverMedia, discoverMore.items],
+    )
+
     const media = kind === "library"
         ? libraryMedia
         : kind === "my-list"
@@ -153,7 +207,9 @@ export function useHomeRowMedia(source: HomeRowSource | null): HomeRowMedia {
                         ? missedMedia
                         : kind === "anime-carousel"
                             ? carouselPagedMedia
-                            : EMPTY_MEDIA
+                            : discoverVariables
+                                ? discoverPagedMedia
+                                : EMPTY_MEDIA
 
     const isLoading = kind === "library"
         ? library.isLoading
@@ -165,13 +221,17 @@ export function useHomeRowMedia(source: HomeRowSource | null): HomeRowMedia {
                     ? missedSequels.isLoading
                     : kind === "anime-carousel"
                         ? homeItemsQuery.isLoading || carousel.isLoading
-                        : false
+                        : discoverVariables
+                            ? discover.isLoading
+                            : false
 
     const more = kind === "anime-carousel"
         ? carouselMore
         : kind === "recently-aired"
             ? recentlyAiredMore
-            : EMPTY_MORE
+            : discoverVariables
+                ? discoverMore
+                : EMPTY_MORE
 
     return {
         media,

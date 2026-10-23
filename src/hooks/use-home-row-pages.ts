@@ -9,6 +9,7 @@ import {
     RECENTLY_AIRED_PAGE_SIZE,
 } from "@/components/features/discover/discover-queries"
 import { ANIME_CAROUSEL_PAGE_SIZE } from "@/lib/home/anime-carousel-query"
+import { DISCOVER_ANIME_PAGE_SIZE } from "@/lib/discover/discover-row-query"
 import {
     canLoadHomeRowNextPage,
     getNextHomeRowPageParam,
@@ -205,6 +206,50 @@ export function useRecentlyAiredMorePages(
         queryKey: ["home-row-more", "recently-aired", now, serverUrl],
         enabled: enabled && !!now && !!serverUrl,
         pageSize: RECENTLY_AIRED_PAGE_SIZE,
+        pageOne,
+        fetchPage,
+    })
+}
+
+/**
+ * Extra pages for a Discover row.
+ *
+ * Every pageable Discover row is the same `AnilistListAnime` query — only its
+ * variables differ — so one hook covers them all. `kind` still goes through the
+ * shared pageable check, so a Discover row that is ever added without updating
+ * the paging rules cannot append pages by accident.
+ */
+export function useDiscoverAnimeListMorePages(
+    kind: string,
+    variables: AnilistListAnime_Variables | undefined,
+    pageOne: HomeRowPageOne,
+    enabled: boolean,
+): HomeRowMorePages {
+    const serverUrl = useServerUrl()
+    const fetchPage = React.useCallback(async (page: number): Promise<HomeRowFetchedPage> => {
+        if (!variables) return { items: [], itemCount: 0 }
+
+        const result = await buildSeaQuery<AL_ListAnime>({
+            serverUrl,
+            endpoint: API_ENDPOINTS.ANILIST.AnilistListAnime.endpoint,
+            method: API_ENDPOINTS.ANILIST.AnilistListAnime.methods[0],
+            // Only the page changes; sort/status/season/genre stay page 1's.
+            data: { ...variables, page },
+        })
+        const media = result?.Page?.media ?? []
+
+        return {
+            items: media.filter(Boolean) as AL_BaseAnime[],
+            itemCount: media.length,
+            pageInfo: result?.Page?.pageInfo,
+        }
+    }, [serverUrl, variables])
+
+    return useHomeRowMorePages({
+        kind,
+        queryKey: ["home-row-more", "discover-anime", kind, variables, serverUrl],
+        enabled: enabled && !!variables && !!serverUrl,
+        pageSize: DISCOVER_ANIME_PAGE_SIZE,
         pageOne,
         fetchPage,
     })

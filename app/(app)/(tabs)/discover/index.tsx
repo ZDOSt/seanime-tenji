@@ -455,6 +455,9 @@ function DiscoverAnimeSections({
         ],
         [],
     )
+    // Kept as values so the section title and its See-all source cannot drift.
+    const currentSeasonTitle = `Top of ${getCurrentSeasonLabel()}`
+    const pastSeasonTitle = `Best of ${getPreviousSeasonLabel()}`
     const listHeader = React.useMemo(() => (
         <DiscoverListHeader
             mode="anime"
@@ -485,13 +488,18 @@ function DiscoverAnimeSections({
                                 onMediaPress={(m) => router.push(`/(app)/entry/anime/${m.id}`)}
                                 showAudienceScore
                                 hideCount
+                                rowSource={{
+                                    kind: "discover-trending",
+                                    title: "Trending Right Now",
+                                    ...(selectedTrendingGenre ? { genre: selectedTrendingGenre } : {}),
+                                }}
                             />
                         </View>
                     )
                 case "current-season":
                     return (
                         <DiscoverHorizontalSection
-                            title={`Top of ${getCurrentSeasonLabel()}`}
+                            title={currentSeasonTitle}
                             type="anime"
                             enabled={currentSeasonEnabled}
                             isLoading={currentSeasonLoading}
@@ -500,6 +508,10 @@ function DiscoverAnimeSections({
                             onMediaPress={(m) => router.push(`/(app)/entry/anime/${m.id}`)}
                             showAudienceScore
                             hideCount
+                            rowSource={{
+                                kind: "discover-current-season",
+                                title: currentSeasonTitle,
+                            }}
                         />
                     )
                 case "aired-recently":
@@ -524,7 +536,7 @@ function DiscoverAnimeSections({
                 case "past-season":
                     return (
                         <DiscoverHorizontalSection
-                            title={`Best of ${getPreviousSeasonLabel()}`}
+                            title={pastSeasonTitle}
                             type="anime"
                             enabled={pastSeasonEnabled}
                             isLoading={pastSeasonLoading}
@@ -533,6 +545,10 @@ function DiscoverAnimeSections({
                             onMediaPress={(m) => router.push(`/(app)/entry/anime/${m.id}`)}
                             showAudienceScore
                             hideCount
+                            rowSource={{
+                                kind: "discover-past-season",
+                                title: pastSeasonTitle,
+                            }}
                         />
                     )
                 case "upcoming":
@@ -547,6 +563,10 @@ function DiscoverAnimeSections({
                             onMediaPress={(m) => router.push(`/(app)/entry/anime/${m.id}`)}
                             showAudienceScore
                             hideCount
+                            rowSource={{
+                                kind: "discover-upcoming",
+                                title: "Coming Soon",
+                            }}
                         />
                     )
                 case "movies":
@@ -561,6 +581,10 @@ function DiscoverAnimeSections({
                             onMediaPress={(m) => router.push(`/(app)/entry/anime/${m.id}`)}
                             showAudienceScore
                             hideCount
+                            rowSource={{
+                                kind: "discover-movies",
+                                title: "Trending Movies",
+                            }}
                         />
                     )
                 case "missed":
@@ -579,9 +603,9 @@ function DiscoverAnimeSections({
                     )
             }
         },
-        [currentSeasonEnabled, currentSeasonLoading, currentSeasonMedia, missedEnabled, missedLoading, missedMedia, moviesEnabled, moviesLoading,
-            moviesMedia, onChangeTrendingGenre, pastSeasonEnabled, pastSeasonLoading, pastSeasonMedia, selectedTrendingGenre, trendingEnabled,
-            trendingGenreOptions, trendingLoading, trendingMedia, upcomingEnabled, upcomingLoading, upcomingMedia, recentlyAiredEnabled,
+        [currentSeasonEnabled, currentSeasonLoading, currentSeasonMedia, currentSeasonTitle, missedEnabled, missedLoading, missedMedia, moviesEnabled,
+            moviesLoading, moviesMedia, onChangeTrendingGenre, pastSeasonEnabled, pastSeasonLoading, pastSeasonMedia, pastSeasonTitle, selectedTrendingGenre,
+            trendingEnabled, trendingGenreOptions, trendingLoading, trendingMedia, upcomingEnabled, upcomingLoading, upcomingMedia, recentlyAiredEnabled,
             recentlyAiredLoading, recentlyAiredMedia, recentlyAiredNow])
 
     return (

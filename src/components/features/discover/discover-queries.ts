@@ -1,48 +1,26 @@
-import { AL_BaseAnime, AL_ListRecentAnime_Page_AiringSchedules, AL_MediaSeason } from "@/api/generated/types"
+import { AL_BaseAnime, AL_ListRecentAnime_Page_AiringSchedules } from "@/api/generated/types"
 import type { AnilistListRecentAiringAnime_Variables } from "@/api/generated/endpoint.types"
 import { useAnilistListAnime, useAnilistListMissedSequels, useAnilistListRecentAiringAnime } from "@/api/hooks/anilist.hooks"
 import { useAnilistListManga } from "@/api/hooks/manga.hooks"
+import {
+    getDiscoverCurrentSeasonVariables,
+    getDiscoverMoviesVariables,
+    getDiscoverPastSeasonVariables,
+    getDiscoverTrendingVariables,
+    getDiscoverUpcomingVariables,
+} from "@/lib/discover/discover-row-query"
 import React from "react"
 
-/**
- * Returns the current AniList season and year based on the current month.
- */
-function getCurrentSeason(): { season: AL_MediaSeason; year: number } {
-    const month = new Date().getMonth() + 1
-    const year = new Date().getFullYear()
-    let season: AL_MediaSeason = "WINTER"
-    if (month >= 4 && month <= 6) season = "SPRING"
-    else if (month >= 7 && month <= 9) season = "SUMMER"
-    else if (month >= 10 && month <= 12) season = "FALL"
-    return { season, year }
-}
-
-/**
- * Returns the previous season and its corresponding year.
- */
-function getPreviousSeason(): { season: AL_MediaSeason; year: number } {
-    const { season, year } = getCurrentSeason()
-    const map: Record<AL_MediaSeason, { season: AL_MediaSeason; yearOffset: number }> = {
-        WINTER: { season: "FALL", yearOffset: -1 },
-        SPRING: { season: "WINTER", yearOffset: 0 },
-        SUMMER: { season: "SPRING", yearOffset: 0 },
-        FALL: { season: "SUMMER", yearOffset: 0 },
-    }
-    const prev = map[season]
-    return { season: prev.season, year: year + prev.yearOffset }
-}
+// Season labels keep their old import path for callers; the season maths lives
+// with the Discover row query builders so pages always agree with page 1.
+export { getCurrentSeasonLabel, getPreviousSeasonLabel } from "@/lib/discover/discover-row-query"
 
 ///////////////////////////////////////////////////////////////////////////////
 // Discover queries
 ///////////////////////////////////////////////////////////////////////////////
 
 export function useDiscoverTrendingAnime(enabled: boolean = true, genres?: string[]) {
-    return useAnilistListAnime({
-        page: 1,
-        perPage: 20,
-        sort: ["TRENDING_DESC"],
-        genres: genres && genres.length > 0 ? genres : undefined,
-    }, enabled)
+    return useAnilistListAnime(getDiscoverTrendingVariables(genres), enabled)
 }
 
 export function getRecentAnime(schedules: AL_ListRecentAnime_Page_AiringSchedules[] | undefined): AL_BaseAnime[] {
@@ -98,44 +76,19 @@ export function useDiscoverRecentlyAired(enabled: boolean = true, nowOverride?: 
 }
 
 export function useDiscoverCurrentSeasonAnime(enabled: boolean = true) {
-    const { season, year } = getCurrentSeason()
-    return useAnilistListAnime({
-        page: 1,
-        perPage: 20,
-        sort: ["SCORE_DESC"],
-        season,
-        seasonYear: year,
-    }, enabled)
+    return useAnilistListAnime(getDiscoverCurrentSeasonVariables(), enabled)
 }
 
 export function useDiscoverPastSeasonAnime(enabled: boolean = true) {
-    const { season, year } = getPreviousSeason()
-    return useAnilistListAnime({
-        page: 1,
-        perPage: 20,
-        sort: ["SCORE_DESC"],
-        season,
-        seasonYear: year,
-    }, enabled)
+    return useAnilistListAnime(getDiscoverPastSeasonVariables(), enabled)
 }
 
 export function useDiscoverUpcomingAnime(enabled: boolean = true) {
-    return useAnilistListAnime({
-        page: 1,
-        perPage: 20,
-        sort: ["TRENDING_DESC"],
-        status: ["NOT_YET_RELEASED"],
-    }, enabled)
+    return useAnilistListAnime(getDiscoverUpcomingVariables(), enabled)
 }
 
 export function useDiscoverTrendingMovies(enabled: boolean = true) {
-    return useAnilistListAnime({
-        page: 1,
-        perPage: 20,
-        format: "MOVIE",
-        sort: ["TRENDING_DESC"],
-        status: ["RELEASING", "FINISHED"],
-    }, enabled)
+    return useAnilistListAnime(getDiscoverMoviesVariables(), enabled)
 }
 
 export function useDiscoverMissedSequels(enabled: boolean = true) {
@@ -153,18 +106,4 @@ export function useDiscoverTrendingManga(country: string, enabled: boolean = tru
         sort: ["TRENDING_DESC"],
         countryOfOrigin: country,
     }, enabled)
-}
-
-///////////////////////////////////////////////////////////////////////////////
-// Season label helpers
-///////////////////////////////////////////////////////////////////////////////
-
-export function getCurrentSeasonLabel(): string {
-    const { season, year } = getCurrentSeason()
-    return `${season.charAt(0)}${season.slice(1).toLowerCase()} ${year}`
-}
-
-export function getPreviousSeasonLabel(): string {
-    const { season, year } = getPreviousSeason()
-    return `${season.charAt(0)}${season.slice(1).toLowerCase()} ${year}`
 }

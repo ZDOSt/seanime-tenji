@@ -1,12 +1,13 @@
 /**
- * Identifies which home row a "See all" tile was opened from.
+ * Identifies which row a "See all" tile was opened from.
  *
  * The full-screen list re-runs the same fetch the row uses instead of carrying
  * the row's media array through navigation params. Keep this small: only the
  * identifiers needed to select the row again belong here.
  *
  * Shared by the phone list and the TV grid: both push the same flat params and
- * parse them back on the other side.
+ * parse them back on the other side. The Discover rows reuse it too, so every
+ * AniList-backed "See all" list goes through one paging path.
  */
 export const HOME_ROW_LIMIT = 12
 
@@ -17,6 +18,11 @@ export type HomeRowKind =
     | "recently-aired"
     | "missed-sequels"
     | "anime-carousel"
+    | "discover-trending"
+    | "discover-current-season"
+    | "discover-past-season"
+    | "discover-upcoming"
+    | "discover-movies"
 
 export type HomeRowSource = {
     kind: HomeRowKind
@@ -35,6 +41,14 @@ export type HomeRowSource = {
      * shift while the user reads them.
      */
     now?: number
+    /**
+     * Discover trending's selected genre (a single pill, not a list).
+     *
+     * The row's genre filter changes the AniList query, so the list must carry
+     * it too; otherwise its page 1 would be a different row than the one the
+     * user opened.
+     */
+    genre?: string
 }
 
 export type HomeRowRouteParams = {
@@ -45,6 +59,7 @@ export type HomeRowRouteParams = {
     homeItemId?: string
     /** `now` is flat-string encoded like every other route param. */
     now?: string
+    genre?: string
 }
 
 const KINDS: readonly HomeRowKind[] = [
@@ -54,6 +69,11 @@ const KINDS: readonly HomeRowKind[] = [
     "recently-aired",
     "missed-sequels",
     "anime-carousel",
+    "discover-trending",
+    "discover-current-season",
+    "discover-past-season",
+    "discover-upcoming",
+    "discover-movies",
 ]
 
 function isKind(value: string | undefined): value is HomeRowKind {
@@ -73,6 +93,7 @@ export function toHomeRowRouteParams(source: HomeRowSource): HomeRowRouteParams 
         ...(source.customListName ? { customListName: source.customListName } : {}),
         ...(source.homeItemId ? { homeItemId: source.homeItemId } : {}),
         ...(isPositiveInteger(source.now) ? { now: String(source.now) } : {}),
+        ...(source.genre ? { genre: source.genre } : {}),
     }
 }
 
@@ -106,6 +127,7 @@ export function parseHomeRowSource(
     const customListName = firstParam(params.customListName)
     const homeItemId = firstParam(params.homeItemId)
     const now = positiveIntegerParam(firstParam(params.now))
+    const genre = firstParam(params.genre)
 
     switch (kind) {
         case "library":
@@ -129,6 +151,21 @@ export function parseHomeRowSource(
 
         case "local":
         case "missed-sequels":
+            return { kind, title: title ?? "Anime" }
+
+        // Discover rows re-derive their filters from the source kind; only
+        // trending carries a user-chosen filter (the genre pill).
+        case "discover-trending":
+            return {
+                kind,
+                title: title ?? "Trending Right Now",
+                ...(genre ? { genre } : {}),
+            }
+
+        case "discover-current-season":
+        case "discover-past-season":
+        case "discover-upcoming":
+        case "discover-movies":
             return { kind, title: title ?? "Anime" }
     }
 }

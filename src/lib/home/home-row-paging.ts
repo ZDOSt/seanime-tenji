@@ -11,9 +11,24 @@ import type { AL_BaseAnime } from "@/api/generated/types"
  */
 
 /** Home row kinds whose full-screen list can append AniList pages. */
-export type HomeRowPageableKind = "anime-carousel" | "recently-aired"
+export type HomeRowPageableKind =
+    | "anime-carousel"
+    | "recently-aired"
+    | "discover-trending"
+    | "discover-current-season"
+    | "discover-past-season"
+    | "discover-upcoming"
+    | "discover-movies"
 
-const PAGEABLE_KINDS: readonly string[] = ["anime-carousel", "recently-aired"]
+const PAGEABLE_KINDS: readonly string[] = [
+    "anime-carousel",
+    "recently-aired",
+    "discover-trending",
+    "discover-current-season",
+    "discover-past-season",
+    "discover-upcoming",
+    "discover-movies",
+]
 
 /** The subset of AniList's `pageInfo` the list needs. */
 export type HomeRowPageInfo = {

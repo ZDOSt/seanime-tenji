@@ -19,9 +19,20 @@ const page = {
 }
 
 describe("Home row paging: which rows page", () => {
-    it("only pages the two AniList-backed rows", () => {
-        assert.equal(isHomeRowPageable("anime-carousel"), true)
-        assert.equal(isHomeRowPageable("recently-aired"), true)
+    it("only pages the AniList-backed rows", () => {
+        // Home rows plus every Discover row that is a plain AniList list.
+        for (const kind of [
+            "anime-carousel",
+            "recently-aired",
+            "discover-trending",
+            "discover-current-season",
+            "discover-past-season",
+            "discover-upcoming",
+            "discover-movies",
+        ]) {
+            assert.equal(isHomeRowPageable(kind), true, `${kind} should page`)
+        }
+
         assert.equal(isHomeRowPageable("library"), false)
         assert.equal(isHomeRowPageable("my-list"), false)
         assert.equal(isHomeRowPageable("local"), false)
@@ -153,6 +164,48 @@ describe("Home row paging: next page param", () => {
             2,
             20,
         ), undefined)
+    })
+})
+
+describe("Home row paging: Discover rows", () => {
+    it("appends after a full Discover page", () => {
+        assert.equal(canLoadHomeRowNextPage({
+            ...page,
+            kind: "discover-trending",
+            itemCount: 20,
+            requestedPageSize: 20,
+        }), true)
+        assert.equal(getNextHomeRowPageParam(
+            { itemCount: 20, pageInfo: { currentPage: 2, hasNextPage: true } },
+            2,
+            20,
+        ), 3)
+    })
+
+    it("stops a Discover row on a short page", () => {
+        assert.equal(canLoadHomeRowNextPage({
+            ...page,
+            kind: "discover-trending",
+            itemCount: 12,
+        }), false)
+        assert.equal(isHomeRowPageExhausted({
+            itemCount: 12,
+            requestedPageSize: 20,
+            hasNextPage: true,
+        }), true)
+    })
+
+    it("stops a Discover row when the API reports no next page", () => {
+        assert.equal(canLoadHomeRowNextPage({
+            ...page,
+            kind: "discover-movies",
+            hasNextPage: false,
+        }), false)
+        assert.equal(canLoadHomeRowNextPage({
+            ...page,
+            kind: "discover-current-season",
+            isFetching: true,
+        }), false)
     })
 })
 

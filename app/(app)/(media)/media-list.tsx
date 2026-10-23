@@ -29,9 +29,10 @@ export default function MediaList() {
 
     if (!mediaListPageContent) return null
 
-    // Only the two AniList-backed kinds re-run their row query and page; every
-    // finite row (library, My Lists, downloads) keeps the array it was opened
-    // with, exactly as before.
+    // Only the pageable AniList rows (home carousel / recently aired and the
+    // Discover anime rows) re-run their row query and page; every finite row
+    // (library, My Lists, downloads) keeps the array it was opened with,
+    // exactly as before.
     if (source && isHomeRowPageable(source.kind)) {
         return <PagedMediaList content={mediaListPageContent} source={source} />
     }
