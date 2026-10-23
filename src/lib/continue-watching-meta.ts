@@ -11,6 +11,8 @@ export type ContinueWatchingMeta = {
     airsAt?: number
     /** Episode number the Continue Watching row points at. */
     nextEpisode?: number
+    /** Released episodes still waiting to be watched. */
+    unwatched?: number
 }
 
 export type ContinueWatchingMetaMap = Record<string, ContinueWatchingMeta | null | undefined>
@@ -57,6 +59,11 @@ export function getContinueWatchingBadge(
 
     if (meta.promoted === true) {
         return { label: "New episode", emphasized: true }
+    }
+
+    const unwatched = meta.unwatched
+    if (typeof unwatched === "number" && unwatched > 0) {
+        return { label: unwatched === 1 ? "1 unwatched" : `${unwatched} unwatched`, emphasized: false }
     }
 
     const airsAt = meta.airsAt

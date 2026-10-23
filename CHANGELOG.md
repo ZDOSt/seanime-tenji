@@ -1,3 +1,9 @@
+## v0.3.30 (TV + phone)
+
+- 🏷️ **"N unwatched" badge** in Continue Watching when episodes are waiting, so you can tell "3 to watch"
+  apart from "caught up, airs Thursday"
+- 🩹 A promoted show now leaves the top of the list once you watch that episode, instead of staying pinned
+
 ## v0.3.29 (TV; phone shares the version)
 
 - 🆕 **"See all" grids now page forever.** Trending and Aired Recently load the next page when the D-pad

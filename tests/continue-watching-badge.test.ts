@@ -65,3 +65,18 @@ test("the meta map is keyed by media id", () => {
 
     assert.deepEqual(getContinueWatchingMetaMap(collection)["159309"], { promoted: true, nextEpisode: 11 })
 })
+
+test("unwatched episodes produce a count badge", () => {
+    assert.deepEqual(getContinueWatchingBadge({ promoted: false, unwatched: 3 }), { label: "3 unwatched", emphasized: false })
+    assert.deepEqual(getContinueWatchingBadge({ promoted: false, unwatched: 1 }), { label: "1 unwatched", emphasized: false })
+})
+
+test("promotion outranks the unwatched count", () => {
+    assert.deepEqual(getContinueWatchingBadge({ promoted: true, unwatched: 4 }), { label: "New episode", emphasized: true })
+})
+
+test("caught up with an upcoming airing still shows airs in", () => {
+    const now = 1_000_000
+    const badge = getContinueWatchingBadge({ promoted: false, unwatched: 0, airsAt: now + 3 * 86_400 }, now)
+    assert.deepEqual(badge, { label: "Airs in 3d", emphasized: false })
+})
