@@ -1,11 +1,6 @@
-import type { AnilistListAnime_Variables } from "@/api/generated/endpoint.types"
 import type {
     AL_AnimeCollection,
     AL_BaseAnime,
-    AL_MediaFormat,
-    AL_MediaSeason,
-    AL_MediaSort,
-    AL_MediaStatus,
     Continuity_WatchHistory,
     Models_HomeItem,
 } from "@/api/generated/types"
@@ -30,9 +25,18 @@ import {
 import type { TVMediaMeta } from "@/components/tv/tv-shelf"
 import { ContinueWatchingItem, useAnimeLibraryCollection } from "@/hooks/use-anime-library-collection"
 import { getContinueWatchingSpoilerActive, getEpisodeSpoilerState, getSpoilerSafeAnimeImage } from "@/lib/anime-spoilers"
+import { getAnimeCarouselVariables } from "@/lib/home/anime-carousel-query"
 import { Ionicons } from "@/lib/icons/Ionicons"
 import { cleanHtml, mediaTitle } from "@/lib/media-metadata"
-import { getServerLocalEpisodeCount, parseServerLocalAnimeEntry, useIsServerConnected, useServerLocalAnimeRecords } from "@/lib/offline"
+import { useIsServerConnected, useServerLocalAnimeRecords } from "@/lib/offline"
+import { buildServerLocalHomeRow } from "@/lib/offline/server-local-row"
+import { consumeTVHomeRowFocus, rememberTVHomeRowFocus } from "@/lib/tv/tv-home-focus"
+import { selectMyListMedia } from "@/lib/tv/tv-home-row-media"
+import {
+    TV_HOME_ROW_LIMIT,
+    type TVHomeRowSource,
+    toTVHomeRowRouteParams,
+} from "@/lib/tv/tv-home-row-source"
 import { filterEntriesByTitle } from "@/lib/utils/filtering"
 import {
     DEFAULT_TV_HOME_ITEMS,
@@ -76,67 +80,6 @@ function homeItemTitle(item: Models_HomeItem) {
         ?? item.type
 }
 
-function asMediaSort(value: unknown): AL_MediaSort {
-    // The web client historically stored *_ASC aliases for the ascending
-    // title sorts even though the generated API enum omits that suffix.
-    const aliases: Readonly<Record<string, AL_MediaSort>> = {
-        TITLE_ROMAJI_ASC: "TITLE_ROMAJI",
-        TITLE_ENGLISH_ASC: "TITLE_ENGLISH",
-    }
-    if (typeof value !== "string") return "SCORE_DESC"
-    if (Object.prototype.hasOwnProperty.call(aliases, value)) return aliases[value]
-
-    const valid: AL_MediaSort[] = [
-        "ID", "ID_DESC", "TITLE_ROMAJI", "TITLE_ROMAJI_DESC", "TITLE_NATIVE", "TITLE_NATIVE_DESC",
-        "TITLE_ENGLISH", "TITLE_ENGLISH_DESC", "TYPE", "TYPE_DESC", "FORMAT", "FORMAT_DESC",
-        "START_DATE", "START_DATE_DESC", "END_DATE", "END_DATE_DESC", "SCORE", "SCORE_DESC",
-        "POPULARITY", "POPULARITY_DESC", "TRENDING", "TRENDING_DESC", "EPISODES", "EPISODES_DESC",
-        "DURATION", "DURATION_DESC", "STATUS", "STATUS_DESC", "UPDATED_AT", "UPDATED_AT_DESC",
-        "FAVOURITES", "FAVOURITES_DESC",
-    ]
-    return valid.includes(value as AL_MediaSort) ? value as AL_MediaSort : "SCORE_DESC"
-}
-
-function asMediaStatuses(value: unknown): AL_MediaStatus[] | undefined {
-    if (!Array.isArray(value)) return undefined
-
-    const valid: AL_MediaStatus[] = ["RELEASING", "FINISHED", "NOT_YET_RELEASED", "CANCELLED", "HIATUS"]
-    const statuses = value.filter((entry): entry is AL_MediaStatus => typeof entry === "string" && valid.includes(entry as AL_MediaStatus))
-    return statuses.length > 0 ? statuses : undefined
-}
-
-function asMediaFormat(value: unknown): AL_MediaFormat | undefined {
-    const valid: AL_MediaFormat[] = ["TV", "TV_SHORT", "MOVIE", "SPECIAL", "OVA", "ONA", "MUSIC", "MANGA", "NOVEL", "ONE_SHOT"]
-    return typeof value === "string" && valid.includes(value as AL_MediaFormat)
-        ? value as AL_MediaFormat
-        : undefined
-}
-
-function asMediaSeason(value: unknown): AL_MediaSeason | undefined {
-    const valid: AL_MediaSeason[] = ["WINTER", "SPRING", "SUMMER", "FALL"]
-    return typeof value === "string" && valid.includes(value as AL_MediaSeason)
-        ? value as AL_MediaSeason
-        : undefined
-}
-
-function getAnimeCarouselVariables(item: Models_HomeItem): AnilistListAnime_Variables {
-    const options = getHomeItemOptions(item)
-    const year = options.year
-    const genres = getHomeItemStringArrayOption(item, "genres")
-
-    return {
-        page: 1,
-        perPage: 20,
-        sort: [asMediaSort(options.sorting)],
-        status: asMediaStatuses(options.status) ?? ["RELEASING", "FINISHED"],
-        format: asMediaFormat(options.format),
-        genres: genres.length > 0 ? genres : undefined,
-        season: asMediaSeason(options.season),
-        seasonYear: typeof year === "number" && Number.isFinite(year) ? year : undefined,
-        countryOfOrigin: getHomeItemStringOption(item, "countryOfOrigin"),
-    }
-}
-
 const LABELS: Record<string, string> = {
     CURRENT: "Currently watching",
     REPEATING: "Repeating",
@@ -155,6 +98,8 @@ export function TVLibraryScreen() {
     const { data: watchHistory } = useGetContinuityWatchHistory()
     const { data: serverHomeItems } = useGetHomeItems()
     const [search, setSearch] = React.useState("")
+    const [restoredRowKey, setRestoredRowKey] = React.useState<string | null>(null)
+    const clearRestoredRowKey = React.useCallback(() => setRestoredRowKey(null), [])
     const deferredSearch = React.useDeferredValue(search)
     const scrollY = useSharedValue(0)
     const scrollHandler = useAnimatedScrollHandler({
@@ -206,7 +151,20 @@ export function TVLibraryScreen() {
 
     useFocusEffect(React.useCallback(() => {
         if (isConnected) refetch()
+
+        // Back from a full-screen row: put the D-pad focus back on the
+        // "See all" tile the user pressed, not wherever focus happens to land.
+        const rowKey = consumeTVHomeRowFocus()
+        if (rowKey) setRestoredRowKey(rowKey)
     }, [isConnected, refetch]))
+
+    // If the row's data never reaches the screen (or the row now fits without
+    // a See all tile), do not keep a stale restore target around forever.
+    React.useEffect(() => {
+        if (!restoredRowKey) return
+        const timer = setTimeout(clearRestoredRowKey, 4000)
+        return () => clearTimeout(timer)
+    }, [clearRestoredRowKey, restoredRowKey])
 
     const shelves = React.useMemo<Shelf[]>(() => {
         const items: Shelf[] = []
@@ -222,27 +180,14 @@ export function TVLibraryScreen() {
             })
         }
 
-        const localMedia: AL_BaseAnime[] = []
-        const localBadges = new Map<number, string>()
-        const localMeta = new Map<number, TVMediaMeta>()
-        for (const record of localRecords) {
-            const entry = parseServerLocalAnimeEntry(record)
-            if (!entry?.media) continue
-            localMedia.push(entry.media)
-            localBadges.set(record.mediaId, `Server · ${getServerLocalEpisodeCount(record)}`)
-            localMeta.set(record.mediaId, {
-                listData: entry.listData,
-                libraryData: entry.libraryData,
-                nakamaLibraryData: entry.nakamaLibraryData,
-            })
-        }
-        if (localMedia.length > 0) {
+        const localRow = buildServerLocalHomeRow(localRecords)
+        if (localRow.media.length > 0) {
             items.push({
                 key: "server-local",
                 title: "On Seanime Server",
-                media: localMedia,
-                badgeById: localBadges,
-                metaById: localMeta,
+                media: localRow.media,
+                badgeById: localRow.badgeById,
+                metaById: localRow.metaById,
                 hideLibraryBadge: true,
                 onMediaPress: media => router.push({
                     pathname: "/(app)/entry/anime/[id]",
@@ -256,6 +201,14 @@ export function TVLibraryScreen() {
 
     const openMedia = React.useCallback((id: number) => {
         router.push(`/(app)/entry/anime/${id}`)
+    }, [])
+
+    const openRow = React.useCallback((source: TVHomeRowSource, rowKey: string) => {
+        rememberTVHomeRowFocus(rowKey)
+        router.push({
+            pathname: "/(app)/(media)/tv-home-row",
+            params: toTVHomeRowRouteParams(source),
+        })
     }, [])
 
     const openContinue = React.useCallback((item: ContinueWatchingItem) => {
@@ -453,6 +406,9 @@ export function TVLibraryScreen() {
                     isLoading={isLoading}
                     openContinue={openContinue}
                     scrollHandler={scrollHandler}
+                    restoredRowKey={restoredRowKey}
+                    onRestoreFocus={clearRestoredRowKey}
+                    openRow={openRow}
                 />
             ) : (
                 <Animated.ScrollView
@@ -544,6 +500,9 @@ type TVHomeContentProps = {
     isLoading: boolean
     openContinue: (item: ContinueWatchingItem) => void
     scrollHandler: React.ComponentProps<typeof Animated.ScrollView>["onScroll"]
+    restoredRowKey: string | null
+    onRestoreFocus: () => void
+    openRow: (source: TVHomeRowSource, rowKey: string) => void
 }
 
 function TVHomeContent({
@@ -561,6 +520,9 @@ function TVHomeContent({
     isLoading,
     openContinue,
     scrollHandler,
+    restoredRowKey,
+    onRestoreFocus,
+    openRow,
 }: TVHomeContentProps) {
     const contentItems = React.useMemo(
         () => getHomeContentItems(items),
@@ -625,6 +587,9 @@ function TVHomeContent({
                     isFocused={isFocused}
                     isLoading={isLoading}
                     openContinue={openContinue}
+                    restoredRowKey={restoredRowKey}
+                    onRestoreFocus={onRestoreFocus}
+                    openRow={openRow}
                 />
             ))}
         </Animated.ScrollView>
@@ -653,6 +618,9 @@ function TVHomeItemView({
     isFocused,
     isLoading,
     openContinue,
+    restoredRowKey,
+    onRestoreFocus,
+    openRow,
 }: TVHomeItemViewProps) {
     switch (item.type) {
         case "anime-continue-watching-header":
@@ -676,20 +644,34 @@ function TVHomeItemView({
             const selectedShelves = getLibraryShelvesForHomeItem(item, shelves)
             return (
                 <View style={{ gap: TV.sectionGap }}>
-                    {selectedShelves.map((shelf, shelfIndex) => (
-                        <TVShelf
-                            key={`${item.id}-${shelf.key}`}
-                            title={shelf.title}
-                            media={shelf.media}
-                            badgeById={shelf.badgeById}
-                            metaById={shelf.metaById}
-                            hideLibraryBadge={shelf.hideLibraryBadge}
-                            hideProgress={shelf.hideProgress}
-                            onMediaPress={shelf.onMediaPress}
-                            first={index === 0 && shelfIndex === 0}
-                            navOnUp={navOnUp && shelfIndex === 0}
-                        />
-                    ))}
+                    {selectedShelves.map((shelf, shelfIndex) => {
+                        const rowKey = `${item.id}-${shelf.key}`
+                        return (
+                            <TVShelf
+                                key={rowKey}
+                                title={shelf.title}
+                                media={shelf.media}
+                                badgeById={shelf.badgeById}
+                                metaById={shelf.metaById}
+                                hideLibraryBadge={shelf.hideLibraryBadge}
+                                hideProgress={shelf.hideProgress}
+                                onMediaPress={shelf.onMediaPress}
+                                first={index === 0 && shelfIndex === 0}
+                                navOnUp={navOnUp && shelfIndex === 0}
+                                limit={TV_HOME_ROW_LIMIT}
+                                seeAll={{
+                                    total: shelf.media.length,
+                                    onPress: () => openRow({
+                                        kind: "library",
+                                        title: shelf.title,
+                                        status: shelf.key,
+                                    }, rowKey),
+                                    restoreFocus: restoredRowKey === rowKey,
+                                    onRestoreFocus,
+                                }}
+                            />
+                        )
+                    })}
                 </View>
             )
         }
@@ -698,16 +680,26 @@ function TVHomeItemView({
             const selectedShelves = getRawListShelves(item, rawAnimeCollection)
             return (
                 <View style={{ gap: TV.sectionGap }}>
-                    {selectedShelves.map((shelf, shelfIndex) => (
-                        <TVShelf
-                            key={`${item.id}-${shelf.key}`}
-                            title={shelf.title}
-                            media={shelf.media}
-                            hideLibraryBadge
-                            first={index === 0 && shelfIndex === 0}
-                            navOnUp={navOnUp && shelfIndex === 0}
-                        />
-                    ))}
+                    {selectedShelves.map((shelf, shelfIndex) => {
+                        const rowKey = `${item.id}-${shelf.key}`
+                        return (
+                            <TVShelf
+                                key={rowKey}
+                                title={shelf.title}
+                                media={shelf.media}
+                                hideLibraryBadge
+                                first={index === 0 && shelfIndex === 0}
+                                navOnUp={navOnUp && shelfIndex === 0}
+                                limit={TV_HOME_ROW_LIMIT}
+                                seeAll={{
+                                    total: shelf.media.length,
+                                    onPress: () => openRow(getMyListRowSource(shelf), rowKey),
+                                    restoreFocus: restoredRowKey === rowKey,
+                                    onRestoreFocus,
+                                }}
+                            />
+                        )
+                    })}
                 </View>
             )
         }
@@ -716,9 +708,12 @@ function TVHomeItemView({
             const localShelf = shelves.find(shelf => shelf.key === "server-local")
             if (!localShelf) return null
 
+            const title = getHomeItemStringOption(item, "name") ?? localShelf.title
+            const rowKey = `${item.id}-server-local`
+
             return (
                 <TVShelf
-                    title={getHomeItemStringOption(item, "name") ?? localShelf.title}
+                    title={title}
                     media={localShelf.media}
                     badgeById={localShelf.badgeById}
                     metaById={localShelf.metaById}
@@ -726,34 +721,70 @@ function TVHomeItemView({
                     onMediaPress={localShelf.onMediaPress}
                     first={index === 0}
                     navOnUp={navOnUp}
+                    limit={TV_HOME_ROW_LIMIT}
+                    seeAll={{
+                        total: localShelf.media.length,
+                        onPress: () => openRow({ kind: "local", title }, rowKey),
+                        restoreFocus: restoredRowKey === rowKey,
+                        onRestoreFocus,
+                    }}
                 />
             )
         }
 
-        case "aired-recently":
+        case "aired-recently": {
+            const title = homeItemTitle(item)
+            const rowKey = `${item.id}-aired-recently`
             return (
                 <TVShelf
-                    title={homeItemTitle(item)}
+                    title={title}
                     media={recentlyAired}
                     showAudienceScore
                     first={index === 0}
                     navOnUp={navOnUp}
+                    limit={TV_HOME_ROW_LIMIT}
+                    seeAll={{
+                        total: recentlyAired.length,
+                        onPress: () => openRow({ kind: "recently-aired", title }, rowKey),
+                        restoreFocus: restoredRowKey === rowKey,
+                        onRestoreFocus,
+                    }}
                 />
             )
+        }
 
-        case "missed-sequels":
+        case "missed-sequels": {
+            const title = homeItemTitle(item)
+            const rowKey = `${item.id}-missed-sequels`
             return (
                 <TVShelf
-                    title={homeItemTitle(item)}
+                    title={title}
                     media={missedSequels}
                     showAudienceScore
                     first={index === 0}
                     navOnUp={navOnUp}
+                    limit={TV_HOME_ROW_LIMIT}
+                    seeAll={{
+                        total: missedSequels.length,
+                        onPress: () => openRow({ kind: "missed-sequels", title }, rowKey),
+                        restoreFocus: restoredRowKey === rowKey,
+                        onRestoreFocus,
+                    }}
                 />
             )
+        }
 
         case "anime-carousel":
-            return <TVHomeAnimeCarousel item={item} first={index === 0} navOnUp={navOnUp} />
+            return (
+                <TVHomeAnimeCarousel
+                    item={item}
+                    first={index === 0}
+                    navOnUp={navOnUp}
+                    restoredRowKey={restoredRowKey}
+                    onRestoreFocus={onRestoreFocus}
+                    openRow={openRow}
+                />
+            )
 
         case "centered-title": {
             const title = getHomeItemStringOption(item, "text")
@@ -787,6 +818,16 @@ function getLibraryShelvesForHomeItem(item: Models_HomeItem, shelves: Shelf[]) {
     return libraryShelves.filter(shelf => statuses.includes(shelf.key))
 }
 
+function getMyListRowSource(shelf: Shelf): TVHomeRowSource {
+    const customListName = shelf.key.startsWith("custom-")
+        ? shelf.key.slice("custom-".length)
+        : undefined
+
+    return customListName
+        ? { kind: "my-list", title: shelf.title, customListName }
+        : { kind: "my-list", title: shelf.title, status: shelf.key }
+}
+
 function getRawListShelves(item: Models_HomeItem, collection: AL_AnimeCollection | undefined): Shelf[] {
     const options = getHomeItemOptions(item)
     if (options.type === "manga") return []
@@ -796,15 +837,14 @@ function getRawListShelves(item: Models_HomeItem, collection: AL_AnimeCollection
     const lists = collection?.MediaListCollection?.lists ?? []
 
     if (customListName) {
-        const custom = lists.find(list => list.name?.trim() === customListName)
-        const media = custom?.entries?.map(entry => entry.media).filter(Boolean) as AL_BaseAnime[] ?? []
+        const media = selectMyListMedia(collection, { customListName })
         return media.length > 0 ? [{ key: `custom-${customListName}`, title: customListName, media }] : []
     }
 
     return lists.flatMap(list => {
         const status = list.status
         if (list.isCustomList || !status || (statuses.length > 0 && !statuses.includes(status))) return []
-        const media = list.entries?.map(entry => entry.media).filter(Boolean) as AL_BaseAnime[] ?? []
+        const media = selectMyListMedia(collection, { status })
         if (media.length === 0) return []
         return [{ key: status, title: LABELS[status] ?? status, media, hideLibraryBadge: true }]
     })
@@ -867,23 +907,46 @@ function TVContinueShelf({
     )
 }
 
-function TVHomeAnimeCarousel({ item, first, navOnUp = false }: { item: Models_HomeItem; first: boolean; navOnUp?: boolean }) {
+function TVHomeAnimeCarousel({
+    item,
+    first,
+    navOnUp = false,
+    restoredRowKey,
+    onRestoreFocus,
+    openRow,
+}: {
+    item: Models_HomeItem
+    first: boolean
+    navOnUp?: boolean
+    restoredRowKey: string | null
+    onRestoreFocus: () => void
+    openRow: (source: TVHomeRowSource, rowKey: string) => void
+}) {
     const variables = React.useMemo(() => getAnimeCarouselVariables(item), [item])
     const { data, isLoading } = useAnilistListAnime(variables, true)
     const media = React.useMemo(
         () => data?.Page?.media?.filter(Boolean) as AL_BaseAnime[] ?? [],
         [data?.Page?.media],
     )
+    const title = homeItemTitle(item)
+    const rowKey = `${item.id}-anime-carousel`
 
     if (isLoading && media.length === 0) return null
 
     return (
         <TVShelf
-            title={homeItemTitle(item)}
+            title={title}
             media={media}
             showAudienceScore
             first={first}
             navOnUp={navOnUp}
+            limit={TV_HOME_ROW_LIMIT}
+            seeAll={{
+                total: media.length,
+                onPress: () => openRow({ kind: "anime-carousel", title, homeItemId: item.id }, rowKey),
+                restoreFocus: restoredRowKey === rowKey,
+                onRestoreFocus,
+            }}
         />
     )
 }

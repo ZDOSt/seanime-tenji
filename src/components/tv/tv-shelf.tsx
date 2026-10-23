@@ -1,20 +1,22 @@
-import type {
-    AL_BaseAnime,
-    Anime_EntryLibraryData,
-    Anime_EntryListData,
-    Anime_NakamaEntryLibraryData,
-} from "@/api/generated/types"
+import type { AL_BaseAnime } from "@/api/generated/types"
+import { useTVFocus } from "@/components/tv/tv-focus"
 import { TVMediaCard } from "@/components/tv/tv-media-card"
 import { TVSectionHeader } from "@/components/tv/tv-section-header"
 import { TV, tvSize } from "@/components/tv/tv-scale"
+import { Ionicons } from "@/lib/icons/Ionicons"
+import type { TVMediaMeta } from "@/lib/tv/tv-media-meta"
 import { router } from "expo-router"
 import * as React from "react"
-import { FlatList, TVFocusGuideView, View } from "react-native"
+import { Animated, FlatList, Pressable, Text, TVFocusGuideView, View } from "react-native"
 
-export type TVMediaMeta = {
-    listData?: Anime_EntryListData
-    libraryData?: Anime_EntryLibraryData
-    nakamaLibraryData?: Anime_NakamaEntryLibraryData
+export type { TVMediaMeta } from "@/lib/tv/tv-media-meta"
+
+export type TVShelfSeeAll = {
+    total: number
+    onPress: () => void
+    /** Focus the tile again when returning from the full-screen row. */
+    restoreFocus?: boolean
+    onRestoreFocus?: () => void
 }
 
 type TVShelfProps = {
@@ -28,7 +30,102 @@ type TVShelfProps = {
     hideLibraryBadge?: boolean
     onMediaPress?: (media: AL_BaseAnime) => void
     navOnUp?: boolean
+    /** Keep the home row short; the trailing See all tile shows the rest. */
+    limit?: number
+    seeAll?: TVShelfSeeAll
 }
+
+const TVSeeAllCard = React.memo(function TVSeeAllCard({
+    total,
+    width,
+    onPress,
+    restoreFocus,
+    onRestoreFocus,
+}: {
+    total: number
+    width: number
+    onPress: () => void
+    restoreFocus?: boolean
+    onRestoreFocus?: () => void
+}) {
+    const focusState = useTVFocus(1.075, "See all")
+    const ref = React.useRef<React.ElementRef<typeof Pressable>>(null)
+
+    // Same requestTVFocus-on-two-frames pattern used when returning focus from
+    // a drawer (see tv-my-lists-screen). The pushed screen can still own focus
+    // while its pop animation runs, so retry once after it settles.
+    React.useEffect(() => {
+        if (!restoreFocus) return
+
+        let secondFrame = 0
+        let retry: ReturnType<typeof setTimeout> | null = null
+        const focus = () => ref.current?.requestTVFocus()
+
+        const firstFrame = requestAnimationFrame(() => {
+            secondFrame = requestAnimationFrame(() => {
+                focus()
+                retry = setTimeout(() => {
+                    focus()
+                    onRestoreFocus?.()
+                }, 180)
+            })
+        })
+
+        return () => {
+            cancelAnimationFrame(firstFrame)
+            if (secondFrame) cancelAnimationFrame(secondFrame)
+            if (retry) clearTimeout(retry)
+        }
+    }, [onRestoreFocus, restoreFocus])
+
+    return (
+        <Pressable
+            ref={ref}
+            onPress={onPress}
+            onFocus={focusState.focus}
+            onBlur={focusState.blur}
+            scrollSnapAlign="start"
+            accessibilityRole="button"
+            accessibilityLabel={`See all ${total} titles`}
+            style={{ width }}
+        >
+            <Animated.View style={focusState.style}>
+                <View
+                    style={{
+                        width,
+                        height: width * 1.42,
+                        borderRadius: TV.radius,
+                        borderWidth: TV.cardFocusBorder,
+                        borderColor: focusState.focused ? TV.focusColor : "rgba(255,255,255,0.14)",
+                        backgroundColor: "rgba(255,255,255,0.04)",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: tvSize(12),
+                    }}
+                >
+                    <Ionicons
+                        name="arrow-forward"
+                        size={tvSize(38)}
+                        color={focusState.focused ? TV.focusColor : "rgba(255,255,255,0.5)"}
+                    />
+                    <Text
+                        className="font-semibold text-white"
+                        style={{ fontSize: tvSize(24) }}
+                    >
+                        See all
+                    </Text>
+                </View>
+                <Text
+                    className="text-white/40"
+                    numberOfLines={1}
+                    style={{ marginTop: tvSize(10), fontSize: tvSize(18) }}
+                >
+                    {total} titles
+                </Text>
+            </Animated.View>
+        </Pressable>
+    )
+})
 
 export const TVShelf = React.memo(function TVShelf({
     title,
@@ -41,6 +138,8 @@ export const TVShelf = React.memo(function TVShelf({
     hideLibraryBadge,
     onMediaPress,
     navOnUp = false,
+    limit,
+    seeAll,
 }: TVShelfProps) {
     const open = React.useCallback((id: number) => {
         router.push(`/(app)/entry/anime/${id}`)
@@ -76,7 +175,14 @@ export const TVShelf = React.memo(function TVShelf({
         navOnUp,
     ])
 
+    const visibleMedia = React.useMemo(
+        () => limit !== undefined && media.length > limit ? media.slice(0, limit) : media,
+        [limit, media],
+    )
+
     if (media.length === 0) return null
+
+    const showSeeAll = !!seeAll && limit !== undefined && media.length > limit
 
     return (
         <View style={{ gap: tvSize(12) }}>
@@ -84,7 +190,7 @@ export const TVShelf = React.memo(function TVShelf({
             <TVFocusGuideView trapFocusLeft trapFocusRight>
                 <FlatList
                     horizontal
-                    data={media}
+                    data={visibleMedia}
                     renderItem={renderItem}
                     keyExtractor={item => String(item.id)}
                     snapToAlignment="item"
@@ -101,6 +207,15 @@ export const TVShelf = React.memo(function TVShelf({
                     initialNumToRender={10}
                     maxToRenderPerBatch={8}
                     windowSize={5}
+                    ListFooterComponent={showSeeAll ? (
+                        <TVSeeAllCard
+                            total={seeAll.total}
+                            width={tvSize(220)}
+                            onPress={seeAll.onPress}
+                            restoreFocus={seeAll.restoreFocus}
+                            onRestoreFocus={seeAll.onRestoreFocus}
+                        />
+                    ) : null}
                 />
             </TVFocusGuideView>
         </View>

@@ -102,12 +102,12 @@ export function useForceGC() {
     })
 }
 
-export function useGetHomeItems() {
+export function useGetHomeItems(options?: { enabled?: boolean }) {
     return useServerQuery<Array<Models_HomeItem>>({
         endpoint: API_ENDPOINTS.STATUS.GetHomeItems.endpoint,
         method: API_ENDPOINTS.STATUS.GetHomeItems.methods[0],
         queryKey: [API_ENDPOINTS.STATUS.GetHomeItems.key],
-        enabled: true,
+        enabled: options?.enabled ?? true,
     })
 }
 

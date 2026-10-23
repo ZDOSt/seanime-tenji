@@ -20,6 +20,8 @@ type TVMediaCardProps = {
     width: number
     onPress: () => void
     preferred?: boolean
+    /** Force `hasTVPreferredFocus` even on routes where `preferred` is normally ignored. */
+    preferredOverride?: boolean
     badge?: string
     listData?: Anime_EntryListData
     libraryData?: Anime_EntryLibraryData
@@ -35,6 +37,7 @@ export const TVMediaCard = React.memo(function TVMediaCard({
     width,
     onPress,
     preferred,
+    preferredOverride,
     badge,
     listData: listProp,
     libraryData: libraryProp,
@@ -63,7 +66,8 @@ export const TVMediaCard = React.memo(function TVMediaCard({
     const showLibrary = !hideLibraryBadge && stats.files > 0
     const showScore = showAudienceScore && !hideAudienceScore && !!media.meanScore
 
-    const isPreferred = usePreferredFocus(preferred)
+    const routePreferred = usePreferredFocus(preferred)
+    const isPreferred = preferredOverride ?? routePreferred
 
     return (
         <Pressable

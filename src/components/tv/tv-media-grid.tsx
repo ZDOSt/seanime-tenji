@@ -1,6 +1,7 @@
 import type { AL_BaseAnime } from "@/api/generated/types"
 import { TVMediaCard } from "@/components/tv/tv-media-card"
 import { TV, tvSize } from "@/components/tv/tv-scale"
+import type { TVMediaMeta } from "@/lib/tv/tv-media-meta"
 import { router } from "expo-router"
 import * as React from "react"
 import { FlatList, Text, useWindowDimensions, View } from "react-native"
@@ -12,6 +13,12 @@ type Props = {
     onEndReached?: () => void
     onMediaPress?: (media: AL_BaseAnime) => void
     showAudienceScore?: boolean
+    hideProgress?: boolean
+    hideLibraryBadge?: boolean
+    /** Give the first card `hasTVPreferredFocus` on a dedicated full-screen grid. */
+    autoFocusFirst?: boolean
+    badgeById?: ReadonlyMap<number, string>
+    metaById?: ReadonlyMap<number, TVMediaMeta>
     emptyTitle?: string
     emptyText?: string
     emptyComponent?: React.ReactElement
@@ -26,6 +33,11 @@ export function TVMediaGrid({
     onEndReached,
     onMediaPress,
     showAudienceScore,
+    hideProgress,
+    hideLibraryBadge,
+    autoFocusFirst,
+    badgeById,
+    metaById,
     emptyTitle,
     emptyText,
     emptyComponent,
@@ -46,15 +58,25 @@ export function TVMediaGrid({
         router.push(`/(app)/entry/anime/${item.id}`)
     }, [onMediaPress])
 
-    const renderItem = React.useCallback(({ item, index }: { item: AL_BaseAnime; index: number }) => (
-        <TVMediaCard
-            media={item}
-            width={cardWidth}
-            preferred={index === 0}
-            showAudienceScore={showAudienceScore}
-            onPress={() => open(item)}
-        />
-    ), [cardWidth, open, showAudienceScore])
+    const renderItem = React.useCallback(({ item, index }: { item: AL_BaseAnime; index: number }) => {
+        const meta = metaById?.get(item.id)
+        return (
+            <TVMediaCard
+                media={item}
+                width={cardWidth}
+                preferred={index === 0}
+                preferredOverride={autoFocusFirst ? index === 0 : undefined}
+                showAudienceScore={showAudienceScore}
+                hideProgress={hideProgress}
+                hideLibraryBadge={hideLibraryBadge}
+                badge={badgeById?.get(item.id)}
+                listData={meta?.listData}
+                libraryData={meta?.libraryData}
+                nakamaLibraryData={meta?.nakamaLibraryData}
+                onPress={() => open(item)}
+            />
+        )
+    }, [autoFocusFirst, badgeById, cardWidth, hideLibraryBadge, hideProgress, metaById, open, showAudienceScore])
 
     return (
         <FlatList

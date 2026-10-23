@@ -26,9 +26,10 @@ export const __mainLibrary_paramsAtom = atomWithImmer<CollectionParams>(MAIN_LIB
 
 export const __mainLibrary_paramsInputAtom = atomWithImmer<CollectionParams>(MAIN_LIBRARY_DEFAULT_PARAMS)
 
-export function useAnimeLibraryCollection() {
+export function useAnimeLibraryCollection(options: { enabled?: boolean } = {}) {
+    const enabled = options.enabled ?? true
     const serverStatus = useServerStatus()
-    const { data, isLoading, isFetching, refetch } = useGetLibraryCollection()
+    const { data, isLoading, isFetching, refetch } = useGetLibraryCollection({ enabled })
     const { data: watchHistory } = useGetContinuityWatchHistory()
     const animeLibraryDefaultSorting = getThemeSetting(serverStatus, "animeLibraryCollectionDefaultSorting")
     const continueWatchingDefaultSorting = getThemeSetting(serverStatus, "continueWatchingDefaultSorting")
@@ -46,10 +47,13 @@ export function useAnimeLibraryCollection() {
     const [params, setParams] = useAtom(__mainLibrary_paramsAtom)
 
     React.useEffect(() => {
+        // A disabled fetch (the TV row grid for a non-library row) must not
+        // reset the shared library filter params from cached data.
+        if (!enabled) return
         if (!!data) {
             setParams(mainLibraryDefaultParams)
         }
-    }, [data, mainLibraryDefaultParams, setParams])
+    }, [data, enabled, mainLibraryDefaultParams, setParams])
 
     const sortedCollection = React.useMemo(() => {
         if (!data || !data.lists) return []

@@ -1,3 +1,11 @@
+## v0.3.28 (phones/tablets and Android TV)
+
+- 🆕 **TV home rows now have "See all"**, mirroring the phone: each row shows up to 12 and ends with a
+  focusable tile that opens a full-screen, D-pad navigable grid of the whole list
+- Back from that grid returns to the home screen with focus restored to the row you came from
+- Loading and empty states for every row kind
+- 10 new tests (88 total)
+
 ## v0.3.26 (phones/tablets and Android TV)
 
 - 🩹 **Continue Watching now records what you watch on TV and phone.** The app already reported playback
