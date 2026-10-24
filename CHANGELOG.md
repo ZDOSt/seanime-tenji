@@ -1,3 +1,9 @@
+## v0.3.33 (TV + phone)
+
+- 🩹 **Continue Watching now follows the server's order** on TV and phone. The apps were re-sorting the
+  row alphabetically whenever no explicit sorting was set, which pushed a just-watched show into the middle
+  of the list
+
 ## v0.3.32 (TV + phone)
 
 - 🆕 **Discover rows page as you scroll**, on phone and TV: Trending Right Now, Top of the season, Best of the

@@ -434,6 +434,12 @@ export function sortContinueWatchingEpisodes(
     watchHistory: Continuity_WatchHistory | null | undefined,
 ) {
     if (!entries) return []
+    // The server owns this order now (most recently watched first, with promotions). Sorting locally is
+    // only for a user who explicitly picked one, so an unset or server value must not be re-sorted -
+    // otherwise the row silently falls back to alphabetical by title.
+    const explicitSorting = !!sorting && sorting !== ("SERVER" as unknown as ContinueWatchingSorting)
+    if (!explicitSorting) return [...entries]
+
     let arr = sortBy([...entries], episode => episode.displayTitle)
 
     // continue watching uses anime entry context so the card row matches web ordering
