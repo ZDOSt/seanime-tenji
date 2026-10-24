@@ -173,13 +173,10 @@ export function useAnimeLibraryCollection(options: { enabled?: boolean } = {}) {
         }
 
         const list = Array.from(deduped.values())
-        const libraryEntries = data?.lists?.flatMap(item => item.entries ?? []) ?? []
-        const sortedEpisodes = sortContinueWatchingEpisodes(
-            list.map(item => item.episode),
-            continueWatchingDefaultSorting,
-            libraryEntries,
-            watchHistory,
-        )
+        // The server owns this order (most recently watched first, with promotions applied). Do not sort
+        // here at all: any local sort - including the previous fallback to alphabetical by title - makes
+        // the row disagree with the web and with the server's own response.
+        const sortedEpisodes = list.map(item => item.episode)
         const orderByMediaId = new Map<number, number>()
 
         sortedEpisodes.forEach((episode, index) => {
