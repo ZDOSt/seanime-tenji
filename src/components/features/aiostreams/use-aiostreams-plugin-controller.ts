@@ -176,8 +176,20 @@ export function useAioStreamsPluginController(entry: Anime_Entry) {
                 }
                 if (event.type !== "webview:sync-state") return
                 const payload = event.payload
-                if (!isObject(payload) || payload.key !== "state" || !isObject(payload.value)) return
-                const state = payload.value as PluginState
+                if (!isObject(payload) || payload.key !== "state") return
+                // The plugin serialises its state as a JSON string (it travels through the webview sync
+                // channel, which is string-typed). Requiring an object here silently dropped every state
+                // the plugin sent, so the picker waited for an answer that had already arrived.
+                let rawState: unknown = payload.value
+                if (typeof rawState === "string") {
+                    try {
+                        rawState = JSON.parse(rawState)
+                    } catch {
+                        return
+                    }
+                }
+                if (!isObject(rawState)) return
+                const state = rawState as PluginState
                 trace({ states: debugRef.current.states + 1, loading: typeof state.loading === "boolean" ? state.loading : null, results: Array.isArray(state.results) ? state.results.length : -1 })
                 const finished = typeof state.loading === "boolean" && !state.loading
                 // Accepted as soon as the plugin finishes a search with something to show. An earlier
