@@ -1,3 +1,4 @@
+import { AppState } from "react-native"
 import { Anime_Episode } from "@/api/generated/types"
 import { useGetLibraryCollection } from "@/api/hooks/anime_collection.hooks"
 import { useGetContinuityWatchHistory } from "@/api/hooks/continuity.hooks"
@@ -208,6 +209,16 @@ export function useAnimeLibraryCollection(options: { enabled?: boolean } = {}) {
         serverStatus?.torrentstreamSettings?.includeInLibrary,
         watchHistory,
     ])
+
+    // The server owns this data, and it changes while the app is in the background (new episodes, watch
+    // progress from another device). Refetch when the app returns to the foreground so the row is current
+    // instead of whatever was cached when the screen first mounted.
+    React.useEffect(() => {
+        const subscription = AppState.addEventListener("change", state => {
+            if (state === "active") void refetch()
+        })
+        return () => subscription.remove()
+    }, [refetch])
 
     return {
         libraryGenres,
