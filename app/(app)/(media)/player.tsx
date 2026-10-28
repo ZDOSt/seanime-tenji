@@ -1096,6 +1096,14 @@ function PlayerScreenInner() {
         playNextEpisode,
     })
 
+    // When an episode runs to its natural end, stop the player instead of leaving the native video
+    // surface attached: the screen can be left with a black rectangle covering most of it, and the only
+    // way out is force-quitting the app. Stopping releases the surface and resets the controls.
+    React.useEffect(() => {
+        if (!state.eofReached) return
+        player.stop()
+    }, [player, state.eofReached])
+
     const shouldConfirmEarlySkip = state.duration > 0
         && remainingTime > NEXT_EPISODE_CONFIRM_REMAINING_SECONDS
         && (state.currentTime / state.duration) < NEXT_EPISODE_CONFIRM_PROGRESS_THRESHOLD
