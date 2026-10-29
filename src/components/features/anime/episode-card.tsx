@@ -2,7 +2,7 @@ import { SeaImage } from "@/components/shared/sea-image"
 import type { ContinueWatchingBadge } from "@/lib/continue-watching-meta"
 import { getEpisodeCardWidth } from "@/lib/responsive-card-layout"
 import * as React from "react"
-import { Animated, Platform, Pressable, Text, useWindowDimensions, View } from "react-native"
+import { Animated, Platform, Pressable, Text, useTVEventHandler, useWindowDimensions, View } from "react-native"
 
 type EpisodeCardProps = {
     cardWidth?: number
@@ -53,6 +53,28 @@ export const EpisodeCard = React.memo(function EpisodeCard(props: EpisodeCardPro
             useNativeDriver: true,
         }).start()
     }, [scale])
+
+    // A D-pad long press does not trigger Pressable.onLongPress, so on TV the hold gesture is timed here
+    // while this card is focused: select down starts the timer, anything else cancels it.
+    const tvLongPressRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+    useTVEventHandler(event => {
+        if (!Platform.isTV || disabled || !onLongPress || !focus) return
+        if (event.eventType === "select") {
+            if (tvLongPressRef.current) return
+            tvLongPressRef.current = setTimeout(() => {
+                tvLongPressRef.current = null
+                onLongPress()
+            }, 600)
+            return
+        }
+        if (tvLongPressRef.current) {
+            clearTimeout(tvLongPressRef.current)
+            tvLongPressRef.current = null
+        }
+    })
+    React.useEffect(() => () => {
+        if (tvLongPressRef.current) clearTimeout(tvLongPressRef.current)
+    }, [])
 
     return (
         <Pressable
