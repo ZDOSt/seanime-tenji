@@ -508,8 +508,13 @@ class MpvPlayerView(context: Context, appContext: AppContext) : ExpoView(context
         dispatchPictureInPictureState(isInPiP)
     }
 
+    private var backgroundedAt: Long = 0L
+
     fun setHostForeground(foreground: Boolean) {
         hostForeground = foreground
+        if (!foreground) {
+            backgroundedAt = System.currentTimeMillis()
+        }
     }
 
     fun onHostResume() {
@@ -526,6 +531,19 @@ class MpvPlayerView(context: Context, appContext: AppContext) : ExpoView(context
         // (`renderer.isTv != true || intendedPlayState`), which left audio playing with a black
         // picture on mobile. The redraw is cheap and falls back to a full reload if it fails.
         scheduleRedraw()
+
+        // After the screen has been off, the surface can survive as a black buffer while mpv still reports
+        // video output, so the health check above sees nothing wrong. Anything longer than a brief app
+        // switch gets a forced reload at the current position, which always brings the picture back.
+        val away = if (backgroundedAt > 0) System.currentTimeMillis() - backgroundedAt else 0L
+        if (away > 3_000L) {
+            pipHandler.postDelayed({
+                if (hostForeground && rendererStarted && !isPictureInPictureActive()) {
+                    Log.i(TAG, "[Surface] resume after ${away}ms in background — forcing video recovery")
+                    recoverVideoOutput(force = true)
+                }
+            }, 900)
+        }
     }
 
     private fun scheduleRedraw() {
