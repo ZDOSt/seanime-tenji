@@ -3,7 +3,7 @@ import { isManualOfflineModeEnabled } from "@/lib/connection-state"
 import { toast } from "@/lib/utils/toast"
 import Constants from "expo-constants"
 import * as React from "react"
-import { Alert, Linking } from "react-native"
+import { Alert, Linking, Platform } from "react-native"
 
 type AppRelease = {
     tagName: string
@@ -11,9 +11,10 @@ type AppRelease = {
     name?: string
 }
 
-const APP_RELEASE_REPOSITORY = "5rahim/seanime-tenji"
-const APP_RELEASE_URL = `https://github.com/${APP_RELEASE_REPOSITORY}/releases/latest`
-const APP_RELEASE_API_URL = `https://api.github.com/repos/${APP_RELEASE_REPOSITORY}/releases/latest`
+// Updates are published by us, not upstream: a plain JSON file served next to the APKs. Pointing this at the
+// original creator's repository (5rahim/seanime-tenji) offered releases that are not this app's builds.
+const APP_RELEASE_FEED_URL = process.env.SEANIME_UPDATE_FEED || "https://deepseek.ldoc.me/dl/version.json"
+const APP_RELEASE_URL = APP_RELEASE_FEED_URL
 const APP_RELEASE_CHECK_DELAY_MS = 10000
 const DISMISSED_APP_RELEASE_VERSION_KEY = "sea-app-release-dismissed-version"
 
@@ -87,10 +88,10 @@ async function findAvailableAppRelease(): Promise<AppRelease | null> {
 }
 
 async function fetchLatestAppRelease(): Promise<AppRelease | null> {
-    const response = await fetch(APP_RELEASE_API_URL, {
-        headers: {
-            Accept: "application/vnd.github+json",
-        },
+    // The feed carries one entry per build variant so the TV app never offers a phone APK. Fetched with a query
+    // string so a cached CDN copy cannot hide a fresh release.
+    const response = await fetch(`${APP_RELEASE_FEED_URL}?t=${Date.now()}`, {
+        headers: { Accept: "application/json" },
     })
 
     if (response.status === 404) {
@@ -98,23 +99,30 @@ async function fetchLatestAppRelease(): Promise<AppRelease | null> {
     }
 
     if (!response.ok) {
-        throw new Error(`github release check failed with ${response.status}`)
+        throw new Error(`update feed check failed with ${response.status}`)
     }
 
     const payload: unknown = await response.json()
-    if (!isRecord(payload) || payload.draft === true) {
+    if (!isRecord(payload)) {
         return null
     }
 
-    const tagName = readString(payload.tag_name)
-    if (!tagName) {
+    const entry = (payload[Platform.isTV ? "tv" : "phone"] ?? payload.latest) as unknown
+    if (!isRecord(entry)) {
         return null
     }
 
+    const version = readString(entry.version)
+    const url = readString(entry.url)
+    if (!version || !url) {
+        return null
+    }
+
+    const notes = Array.isArray(entry.notes) ? entry.notes.filter((n): n is string => typeof n === "string") : []
     return {
-        tagName,
-        htmlUrl: readString(payload.html_url) ?? APP_RELEASE_URL,
-        name: readString(payload.name),
+        tagName: version,
+        htmlUrl: url,
+        name: notes[0] ?? `Seanime ${version}`,
     }
 }
 
