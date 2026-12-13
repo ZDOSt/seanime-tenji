@@ -392,16 +392,16 @@ export function TVSettingsScreen() {
                         />
                     </SectionCard>
 
-                    <SectionCard title="Player">
+                    <SectionCard title="Media Player">
                         <SettingsRow
                             ref={playerRef}
-                            label="External Player"
+                            label="Media Player"
                             detail={externalPlayerLabel}
                             icon="play-circle-outline"
                             onPress={() => setPlayerPickerOpen(true)}
                         />
-                        <Divider />
-                        <SettingsRow
+                        {externalPlayerLabel !== "Built-in player" && <Divider />}
+                        {externalPlayerLabel !== "Built-in player" && <SettingsRow
                             label={testingPlayer ? "Sending Test Clip…" : "Test External Player"}
                             detail="Hands a short sample video to the chosen app"
                             icon="flash-outline"
@@ -409,7 +409,7 @@ export function TVSettingsScreen() {
                             onPress={testExternalPlayer}
                             trailing={testingPlayer ? <ActivityIndicator size="small" color="white" /> : undefined}
                             showChevron={false}
-                        />
+                        />}
                     </SectionCard>
 
                 </View>

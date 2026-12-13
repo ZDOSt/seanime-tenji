@@ -408,10 +408,10 @@ function MobileProfileScreen() {
                         />
                     </ProfileMenuSection>
 
-                    <ProfileMenuSection title="Player">
+                    <ProfileMenuSection title="Media Player">
                         <ProfileMenuItem
                             icon="play-circle-outline"
-                            label="External Player"
+                            label="Media Player"
                             detail={externalPlayerLabel}
                             onPress={() => setPlayerPickerOpen(true)}
                         />
