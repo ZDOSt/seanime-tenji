@@ -46,7 +46,29 @@ export function Hoverable({ onPress, dataSet, style, accessibilityRole, accessib
     )
 }
 
+/**
+ * Asks the desktop shell whether the published build is newer than this one. The shell compares the feed's windows
+ * entry with its own version, so the renderer only decides how to present it.
+ */
+function useDesktopUpdate() {
+    const [update, setUpdate] = React.useState<{ latest: string, url: string } | null>(null)
+    React.useEffect(() => {
+        const desktop = typeof window !== "undefined" ? (window as any).seanimeDesktop as { checkUpdate?: () => Promise<any> } | undefined : undefined
+        if (!desktop?.checkUpdate) return
+        let cancelled = false
+        void desktop.checkUpdate()
+            .then((result: any) => {
+                if (cancelled || !result?.ok || !result.updateAvailable || !result.url) return
+                setUpdate({ latest: String(result.latest), url: String(result.url) })
+            })
+            .catch(() => { /* never let an update check break the app */ })
+        return () => { cancelled = true }
+    }, [])
+    return update
+}
+
 export function DesktopTopBar({ active, onNavigate }: { active: DesktopNavKey; onNavigate?: (key: DesktopNavKey) => void }) {
+    const update = useDesktopUpdate()
     return (
         <View
             style={{
@@ -62,6 +84,14 @@ export function DesktopTopBar({ active, onNavigate }: { active: DesktopNavKey; o
         >
             <Text style={{ color: DESKTOP.text, fontSize: 15, fontWeight: "700", letterSpacing: 0.2 }}>Seanime</Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                {update ? (
+                    <Pressable
+                        onPress={() => window.open(update.url, "_blank")}
+                        style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, height: 38, borderRadius: 19, backgroundColor: "rgba(109,92,240,0.18)", borderWidth: 1, borderColor: DESKTOP.accent }}
+                    >
+                        <Text style={{ color: DESKTOP.text, fontSize: 12, fontWeight: "700" }}>{`Update ${update.latest}`}</Text>
+                    </Pressable>
+                ) : null}
                 {NAV_ITEMS.map(item => {
                     const selected = item.key === active
                     return (
