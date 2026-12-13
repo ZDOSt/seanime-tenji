@@ -24,6 +24,14 @@ export function DesktopMpvPlayer() {
     const [duration, setDuration] = React.useState(0)
     const [paused, setPaused] = React.useState(true)
     const [error, setError] = React.useState<string | null>(null)
+    const [timedOut, setTimedOut] = React.useState(false)
+    const desktop = typeof window !== "undefined" ? (window as any).seanimeDesktop as { openLogs?: () => Promise<unknown> } | undefined : undefined
+
+    React.useEffect(() => {
+        if (player) return
+        const timer = setTimeout(() => setTimedOut(true), 12000)
+        return () => clearTimeout(timer)
+    }, [player])
     const [showControls, setShowControls] = React.useState(true)
     const hideTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
     const loadedRef = React.useRef<string | null>(null)
@@ -107,10 +115,22 @@ export function DesktopMpvPlayer() {
                         <ActivityIndicator color={DESKTOP.accent} />
                     </View>
                 )}
-                {error ? (
+                {(error || timedOut) ? (
                     <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center" }}>
                         <Text style={{ color: "#fff", fontSize: 18, marginBottom: 12 }}>Playback error</Text>
-                        <Text style={{ color: "#bbb", maxWidth: 640, textAlign: "center" }}>{error}</Text>
+                        <Text style={{ color: "#bbb", maxWidth: 640, textAlign: "center" }}>
+                            {error ?? "The mpv player did not start. The GPU may not support the required frame sharing."}
+                        </Text>
+                        <View style={{ flexDirection: "row", gap: 12, marginTop: 18 }}>
+                            <Pressable onPress={() => window.location.reload()} style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, backgroundColor: DESKTOP.accent }}>
+                                <Text style={{ color: "#fff", fontWeight: "700" }}>Retry</Text>
+                            </Pressable>
+                            {desktop?.openLogs ? (
+                                <Pressable onPress={() => void desktop.openLogs?.()} style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
+                                    <Text style={{ color: "#fff", fontWeight: "700" }}>Open logs</Text>
+                                </Pressable>
+                            ) : null}
+                        </View>
                     </View>
                 ) : null}
                 {showControls ? (

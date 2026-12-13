@@ -13,6 +13,8 @@ import { useAnimeLibraryCollection } from "@/hooks/use-anime-library-collection"
 import { mediaTitle } from "@/lib/media-metadata"
 import { router } from "expo-router"
 import * as React from "react"
+import { Image } from "expo-image"
+import { LinearGradient } from "expo-linear-gradient"
 import { ActivityIndicator, Text, View } from "react-native"
 
 /**
@@ -75,12 +77,26 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
                             justifyContent: "flex-end",
                         }}
                     >
+                        <Image
+                            source={{ uri: heroItem.episode.baseAnime?.bannerImage ?? heroItem.episode.episodeMetadata?.image ?? heroItem.episode.baseAnime?.coverImage?.extraLarge ?? undefined }}
+                            style={{ position: "absolute", inset: 0 } as any}
+                            contentFit="cover"
+                            transition={180}
+                        />
+                        <LinearGradient
+                            colors={["rgba(11,11,13,0.15)", "rgba(11,11,13,0.72)", "rgba(11,11,13,0.97)"]}
+                            locations={[0, 0.55, 1]}
+                            style={{ position: "absolute", inset: 0 } as any}
+                        />
                         <View style={{ padding: 32, gap: 8, maxWidth: 620 }}>
                             <Text style={{ color: DESKTOP.text, fontSize: 34, fontWeight: "800", lineHeight: 40 }}>
                                 {mediaTitle(heroItem.episode.baseAnime)}
                             </Text>
                             <Text style={{ color: DESKTOP.textMuted, fontSize: 14 }}>
                                 {`Episode ${heroItem.episode.progressNumber ?? heroItem.episode.episodeNumber}`}
+                                {heroItem.episode.displayTitle && heroItem.episode.displayTitle !== `Episode ${heroItem.episode.progressNumber ?? heroItem.episode.episodeNumber}`
+                                    ? ` · ${heroItem.episode.displayTitle}`
+                                    : ""}
                             </Text>
                             <Text
                                 onPress={() => openEntry(heroItem.episode.baseAnime?.id)}
