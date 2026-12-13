@@ -1,4 +1,5 @@
 import { TVFocusGuideView } from "@/lib/tv-compat"
+import { isDesktopWeb } from "@/lib/desktop-platform"
 import { useTVFocus, useTVNavigationRegistration } from "@/components/tv/tv-focus"
 import { TV, tvSize } from "@/components/tv/tv-scale"
 import { IMAGES } from "@/constants/images"
@@ -110,6 +111,8 @@ const NavItem = React.forwardRef<React.ElementRef<typeof Pressable>, {
 NavItem.displayName = "TVNavItem"
 
 export function TVNavBar() {
+    if (isDesktopWeb) return null
+
     const segments = useSegments()
     const routeKey = segments.join("/")
     const [pending, setPending] = React.useState<string | null>(null)

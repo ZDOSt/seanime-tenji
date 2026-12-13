@@ -14,6 +14,7 @@ import { LIBRARY_SEARCH_HEADER_BASE_HEIGHT, LibrarySearchHeader } from "@/compon
 import { LuffyError } from "@/components/shared/luffy-error"
 import { OfflineBanner } from "@/components/shared/offline-banner"
 import { TVLibraryScreen } from "@/components/tv/tv-library-screen"
+import { DesktopLibraryScreen } from "@/components/desktop/desktop-library-screen"
 import { useDiscoverRecentlyAired, useDiscoverTrendingAnime } from "@/components/features/discover/discover-queries"
 import { DiscoverHeroCarouselBackdrop, DiscoverHeroCarouselInteractionLayer, useDiscoverHeroCarouselController, useDiscoverHeroItems } from "@/components/features/discover/discover-hero-carousel"
 import { ContinueWatchingItem, useAnimeLibraryCollection } from "@/hooks/use-anime-library-collection"
@@ -36,12 +37,17 @@ import * as React from "react"
 import { Platform, RefreshControl, Text, View } from "react-native"
 import Animated, { SharedValue, useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { isTVInterface } from "@/lib/desktop-platform"
+import { isTVInterface, isDesktopWeb } from "@/lib/desktop-platform"
 
 /** Key used to remember this screen's scroll position and last opened show. */
 const LIBRARY_LIST_KEY = "library-home"
 
 export default function LibraryScreen() {
+    console.info("[desk] LibraryScreen branch", { isDesktopWeb, isTV: isTVInterface })
+    if (isDesktopWeb) {
+        return <View style={{ flex: 1, backgroundColor: "#101014", alignItems: "center", justifyContent: "center" }}><Text style={{ color: "white", fontSize: 28 }}>DESKTOP LIBRARY</Text></View>
+    }
+
     if (isTVInterface) {
         return <TVLibraryScreen />
     }

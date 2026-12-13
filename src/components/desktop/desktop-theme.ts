@@ -1,0 +1,18 @@
+export const DESKTOP = {
+    background: "#0b0b0d",
+    surface: "#151518",
+    surfaceHover: "#1d1d22",
+    border: "rgba(255,255,255,0.08)",
+    borderStrong: "rgba(255,255,255,0.18)",
+    accent: "#6d5cf0",
+    text: "#ececf1",
+    textMuted: "#8f8f9c",
+    textFaint: "#61616d",
+    gutter: 40,
+    rowGap: 34,
+    cardWidth: 214,
+    continueCardWidth: 262,
+    radius: 10,
+    radiusLarge: 14,
+    topBarHeight: 64,
+} as const

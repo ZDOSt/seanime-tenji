@@ -2,10 +2,11 @@ import { useCurrentUser } from "@/atoms/server.atoms"
 import { AppTabConfig, TabBar } from "@/components/layout/tabs"
 import { TVNavBar } from "@/components/tv/tv-nav-bar"
 import { TVNavigationProvider } from "@/components/tv/tv-focus"
-import { Tabs } from "expo-router"
+import { Stack, Tabs } from "expo-router"
 import * as React from "react"
 import { Platform, View } from "react-native"
-import { isTVInterface } from "@/lib/desktop-platform"
+import { isTVInterface, isDesktopWeb } from "@/lib/desktop-platform"
+import { DesktopRouter } from "@/components/desktop/desktop-router"
 
 export default function TabLayout() {
 
@@ -50,6 +51,11 @@ export default function TabLayout() {
         },
     ]
 
+    // Desktop: our own shell, no react-navigation tab navigator (it does not lay out under react-native-web).
+    if (isDesktopWeb) {
+        return <DesktopRouter />
+    }
+
     if (isTVInterface) {
         return (
             <TVNavigationProvider>
@@ -57,12 +63,13 @@ export default function TabLayout() {
                     <View className="flex-1">
                         <Tabs
                             initialRouteName="(library)"
-                            detachInactiveScreens
+                            detachInactiveScreens={!isDesktopWeb}
                             screenOptions={{
                                 headerShown: false,
-                                freezeOnBlur: true,
+                                freezeOnBlur: !isDesktopWeb,
                                 animation: "none",
                                 tabBarStyle: { display: "none" },
+                                sceneStyle: { flex: 1, backgroundColor: "transparent" },
                             }}
                         >
                             {tabs.map(tab => (
