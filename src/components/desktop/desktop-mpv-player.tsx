@@ -1,5 +1,6 @@
 import { animeEntryPlaybackIntentAtom, createAnimeEntryPlaybackIntent } from "@/atoms/anime-entry.atoms"
 import { DESKTOP } from "@/components/desktop/desktop-theme"
+import { chapterMarkers, parseMpvChapters, type MpvChapter } from "@/lib/player/mpv-chapters"
 import { nextEpisodeIntent, nextEpisodeNumberAfter } from "@/lib/player/next-episode-intent"
 import { mpvTrackPropertyValue, parseMpvTrackList, type MpvTrack } from "@/lib/player/mpv-tracks"
 import { useActivePlaybackSource } from "@/lib/player/session"
@@ -61,6 +62,8 @@ export function DesktopMpvPlayer() {
                     const value = Object.entries(source.headers).map(([key, v]) => `${key}: ${v}`).join(",")
                     await player.setProperty("http-header-fields", value)
                 }
+                chaptersLoaded.current = false
+                setChapters([])
                 await player.load(source.url)
                 await player.play()
             } catch (e) {
@@ -119,6 +122,24 @@ export function DesktopMpvPlayer() {
     const [currentSub, setCurrentSub] = React.useState<number | null>(null)
     const [menu, setMenu] = React.useState<"audio" | "sub" | null>(null)
     const [ended, setEnded] = React.useState(false)
+    const [chapters, setChapters] = React.useState<MpvChapter[]>([])
+    const chaptersLoaded = React.useRef(false)
+
+    React.useEffect(() => {
+        if (!player || duration <= 0 || chaptersLoaded.current) return
+        chaptersLoaded.current = true
+        void (async () => {
+            try {
+                setChapters(parseMpvChapters(await player.getProperty<unknown>("chapter-list")))
+            } catch {
+                // No chapter list is a normal outcome (most streams have none).
+            }
+        })()
+    }, [player, duration])
+
+    const stepChapter = React.useCallback((direction: 1 | -1) => {
+        void player?.command(["add", "chapter", direction])
+    }, [player])
     const setPlaybackIntent = useSetAtom(animeEntryPlaybackIntentAtom)
 
     const nextEpisodeNumber = React.useMemo(
@@ -268,6 +289,12 @@ export function DesktopMpvPlayer() {
                             style={{ height: 8, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.2)", marginBottom: 14, justifyContent: "center" }}
                         >
                             <View style={{ width: `${duration > 0 ? Math.min(100, (position / duration) * 100) : 0}%`, height: 8, borderRadius: 4, backgroundColor: DESKTOP.accent }} />
+                            {chapterMarkers(chapters, duration).map(fraction => (
+                                <View
+                                    key={fraction}
+                                    style={{ position: "absolute", left: `${fraction * 100}%`, top: 0, bottom: 0, width: 2, backgroundColor: "rgba(255,255,255,0.55)" }}
+                                />
+                            ))}
                         </View>
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
                             <Pressable onPress={togglePlayback} style={controlButtonStyle}>
@@ -279,6 +306,16 @@ export function DesktopMpvPlayer() {
                             <Pressable onPress={() => seekBy(10)} style={controlButtonStyle}>
                                 <Text style={{ color: "#fff", fontSize: 13 }}>+10s</Text>
                             </Pressable>
+                            {chapters.length > 1 ? (
+                                <>
+                                    <Pressable onPress={() => stepChapter(-1)} style={controlButtonStyle}>
+                                        <Text style={{ color: "#fff", fontSize: 13 }}>Ch-</Text>
+                                    </Pressable>
+                                    <Pressable onPress={() => stepChapter(1)} style={controlButtonStyle}>
+                                        <Text style={{ color: "#fff", fontSize: 13 }}>Ch+</Text>
+                                    </Pressable>
+                                </>
+                            ) : null}
                             <Text style={{ color: "#fff", fontVariant: ["tabular-nums"], fontSize: 13 }}>{format(position)} / {format(duration)}</Text>
                             <Text style={{ color: "#fff", flex: 1, fontSize: 13 }} numberOfLines={1}>{title}{episode ? ` · ${episode}` : ""}</Text>
                             <Pressable onPress={() => setMenu(current => current === "audio" ? null : "audio")} style={controlButtonStyle}>
