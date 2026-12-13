@@ -1,8 +1,11 @@
+import { animeEntryPlaybackIntentAtom, createAnimeEntryPlaybackIntent } from "@/atoms/anime-entry.atoms"
 import { DESKTOP } from "@/components/desktop/desktop-theme"
+import { nextEpisodeIntent, nextEpisodeNumberAfter } from "@/lib/player/next-episode-intent"
 import { mpvTrackPropertyValue, parseMpvTrackList, type MpvTrack } from "@/lib/player/mpv-tracks"
 import { useActivePlaybackSource } from "@/lib/player/session"
 import { MpvPrismVideo, useMpvPrismEvent, useMpvPrismPlayer } from "@mpv-prism/react"
 import { router } from "expo-router"
+import { useSetAtom } from "jotai"
 import * as React from "react"
 import { ActivityIndicator, Pressable, Text, View } from "react-native"
 
@@ -116,6 +119,29 @@ export function DesktopMpvPlayer() {
     const [currentSub, setCurrentSub] = React.useState<number | null>(null)
     const [menu, setMenu] = React.useState<"audio" | "sub" | null>(null)
     const [ended, setEnded] = React.useState(false)
+    const setPlaybackIntent = useSetAtom(animeEntryPlaybackIntentAtom)
+
+    const nextEpisodeNumber = React.useMemo(
+        () => nextEpisodeNumberAfter(source?.episodes as { episodeNumber: number, type?: string }[] | undefined, source?.episodeNumber),
+        [source?.episodes, source?.episodeNumber],
+    )
+    const nextIntent = React.useMemo(
+        () => source ? nextEpisodeIntent(source.nextEpisodeAction, source.mediaId, nextEpisodeNumber) : null,
+        [source?.nextEpisodeAction, source?.mediaId, nextEpisodeNumber],
+    )
+
+    const playNextEpisode = React.useCallback(() => {
+        if (!nextIntent) return
+        setPlaybackIntent(createAnimeEntryPlaybackIntent({
+            kind: nextIntent.kind,
+            mediaId: nextIntent.mediaId,
+            episodeNumber: nextIntent.episodeNumber,
+        }))
+        router.replace({
+            pathname: "/(app)/entry/anime/[id]",
+            params: { id: String(nextIntent.mediaId), initialView: nextIntent.entryView },
+        } as any)
+    }, [nextIntent, setPlaybackIntent])
 
     useMpvPrismEvent(player, "ended", event => {
         if (event.error) setError(event.error)
@@ -287,7 +313,12 @@ export function DesktopMpvPlayer() {
                         <Text style={{ color: "#fff", fontSize: 20, fontWeight: "800", marginBottom: 10 }}>Playback finished</Text>
                         <Text style={{ color: "#bbb", marginBottom: 20 }}>{title}{episode ? ` · ${episode}` : ""}</Text>
                         <View style={{ flexDirection: "row", gap: 12 }}>
-                            <Pressable onPress={replay} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: DESKTOP.accent }}>
+                            {nextIntent ? (
+                                <Pressable onPress={playNextEpisode} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: DESKTOP.accent }}>
+                                    <Text style={{ color: "#fff", fontWeight: "700" }}>{`Next episode${nextEpisodeNumber ? ` ${nextEpisodeNumber}` : ""}`}</Text>
+                                </Pressable>
+                            ) : null}
+                            <Pressable onPress={replay} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: nextIntent ? "rgba(255,255,255,0.12)" : DESKTOP.accent }}>
                                 <Text style={{ color: "#fff", fontWeight: "700" }}>Replay</Text>
                             </Pressable>
                             <Pressable onPress={close} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
