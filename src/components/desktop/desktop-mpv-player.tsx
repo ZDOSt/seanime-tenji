@@ -115,6 +115,20 @@ export function DesktopMpvPlayer() {
     const [currentAudio, setCurrentAudio] = React.useState<number | null>(null)
     const [currentSub, setCurrentSub] = React.useState<number | null>(null)
     const [menu, setMenu] = React.useState<"audio" | "sub" | null>(null)
+    const [ended, setEnded] = React.useState(false)
+
+    useMpvPrismEvent(player, "ended", event => {
+        if (event.error) setError(event.error)
+        else setEnded(true)
+    })
+
+    const replay = React.useCallback(() => {
+        setEnded(false)
+        void (async () => {
+            await player?.seek(0)
+            await player?.play()
+        })()
+    }, [player])
 
     useMpvPrismEvent(player, "tracks", event => {
         const parsed = parseMpvTrackList(event.tracks)
@@ -264,6 +278,20 @@ export function DesktopMpvPlayer() {
                             </Pressable>
                             <Pressable onPress={close} style={controlButtonStyle}>
                                 <Text style={{ color: "#fff", fontSize: 13 }}>Close</Text>
+                            </Pressable>
+                        </View>
+                    </View>
+                ) : null}
+                {ended ? (
+                    <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.72)" }}>
+                        <Text style={{ color: "#fff", fontSize: 20, fontWeight: "800", marginBottom: 10 }}>Playback finished</Text>
+                        <Text style={{ color: "#bbb", marginBottom: 20 }}>{title}{episode ? ` · ${episode}` : ""}</Text>
+                        <View style={{ flexDirection: "row", gap: 12 }}>
+                            <Pressable onPress={replay} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: DESKTOP.accent }}>
+                                <Text style={{ color: "#fff", fontWeight: "700" }}>Replay</Text>
+                            </Pressable>
+                            <Pressable onPress={close} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
+                                <Text style={{ color: "#fff", fontWeight: "700" }}>Back to anime</Text>
                             </Pressable>
                         </View>
                     </View>
