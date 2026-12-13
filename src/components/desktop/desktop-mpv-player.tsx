@@ -1,4 +1,5 @@
 import { DESKTOP } from "@/components/desktop/desktop-theme"
+import { mpvTrackPropertyValue, parseMpvTrackList, type MpvTrack } from "@/lib/player/mpv-tracks"
 import { useActivePlaybackSource } from "@/lib/player/session"
 import { MpvPrismVideo, useMpvPrismEvent, useMpvPrismPlayer } from "@mpv-prism/react"
 import { router } from "expo-router"
@@ -109,8 +110,38 @@ export function DesktopMpvPlayer() {
         })
     }, [player])
 
-    const nextAudio = React.useCallback(() => void player?.command(["cycle", "audio"]), [player])
-    const nextSubtitle = React.useCallback(() => void player?.command(["cycle", "sub"]), [player])
+    const [audioTracks, setAudioTracks] = React.useState<MpvTrack[]>([])
+    const [subtitleTracks, setSubtitleTracks] = React.useState<MpvTrack[]>([])
+    const [currentAudio, setCurrentAudio] = React.useState<number | null>(null)
+    const [currentSub, setCurrentSub] = React.useState<number | null>(null)
+    const [menu, setMenu] = React.useState<"audio" | "sub" | null>(null)
+
+    useMpvPrismEvent(player, "tracks", event => {
+        const parsed = parseMpvTrackList(event.tracks)
+        setAudioTracks(parsed.filter(track => track.kind === "audio"))
+        setSubtitleTracks(parsed.filter(track => track.kind === "sub"))
+    })
+    useMpvPrismEvent(player, "trackSelection", event => {
+        if (event.kind === "audio") setCurrentAudio(typeof event.id === "number" ? event.id : null)
+        if (event.kind === "subtitle") setCurrentSub(typeof event.id === "number" ? event.id : null)
+    })
+
+    const pickAudio = React.useCallback((id: number) => {
+        setCurrentAudio(id)
+        setMenu(null)
+        void player?.setProperty("aid", mpvTrackPropertyValue(id))
+    }, [player])
+
+    const pickSubtitle = React.useCallback((id: number | null) => {
+        setCurrentSub(id)
+        setMenu(null)
+        void player?.setProperty("sid", mpvTrackPropertyValue(id))
+    }, [player])
+
+    const audioLabel = audioTracks.find(track => track.id === currentAudio)?.label ?? "Audio"
+    const subtitleLabel = currentSub === null
+        ? "Subs off"
+        : subtitleTracks.find(track => track.id === currentSub)?.label ?? "Subs"
     const toggleFullscreen = React.useCallback(() => {
         if (desktop?.toggleFullscreen) void desktop.toggleFullscreen()
         else void player?.command(["cycle", "fullscreen"])
@@ -131,15 +162,15 @@ export function DesktopMpvPlayer() {
             else if (event.key === "ArrowUp") changeVolume(5)
             else if (event.key === "ArrowDown") changeVolume(-5)
             else if (event.key === "m") toggleMute()
-            else if (event.key === "v") nextAudio()
-            else if (event.key === "c") nextSubtitle()
+            else if (event.key === "v") setMenu(current => current === "audio" ? null : "audio")
+            else if (event.key === "c") setMenu(current => current === "sub" ? null : "sub")
             else if (event.key === "f") toggleFullscreen()
             else if (event.key === "Escape") close()
             setShowControls(true)
         }
         window.addEventListener("keydown", onKey)
         return () => window.removeEventListener("keydown", onKey)
-    }, [togglePlayback, seekBy, close, player, changeVolume, toggleMute, nextAudio, nextSubtitle, toggleFullscreen])
+    }, [togglePlayback, seekBy, close, player, changeVolume, toggleMute, toggleFullscreen])
 
     React.useEffect(() => {
         if (hideTimer.current) clearTimeout(hideTimer.current)
@@ -210,11 +241,11 @@ export function DesktopMpvPlayer() {
                             </Pressable>
                             <Text style={{ color: "#fff", fontVariant: ["tabular-nums"], fontSize: 13 }}>{format(position)} / {format(duration)}</Text>
                             <Text style={{ color: "#fff", flex: 1, fontSize: 13 }} numberOfLines={1}>{title}{episode ? ` · ${episode}` : ""}</Text>
-                            <Pressable onPress={nextAudio} style={controlButtonStyle}>
-                                <Text style={{ color: "#fff", fontSize: 13 }}>Audio</Text>
+                            <Pressable onPress={() => setMenu(current => current === "audio" ? null : "audio")} style={controlButtonStyle}>
+                                <Text style={{ color: "#fff", fontSize: 13 }} numberOfLines={1}>{audioLabel}</Text>
                             </Pressable>
-                            <Pressable onPress={nextSubtitle} style={controlButtonStyle}>
-                                <Text style={{ color: "#fff", fontSize: 13 }}>Subs</Text>
+                            <Pressable onPress={() => setMenu(current => current === "sub" ? null : "sub")} style={controlButtonStyle}>
+                                <Text style={{ color: "#fff", fontSize: 13 }} numberOfLines={1}>{subtitleLabel}</Text>
                             </Pressable>
                             <Pressable onPress={cycleSpeed} style={controlButtonStyle}>
                                 <Text style={{ color: "#fff", fontSize: 13 }}>{speed}x</Text>
@@ -235,6 +266,30 @@ export function DesktopMpvPlayer() {
                                 <Text style={{ color: "#fff", fontSize: 13 }}>Close</Text>
                             </Pressable>
                         </View>
+                    </View>
+                ) : null}
+                {menu ? (
+                    <View style={{ position: "absolute", right: 24, bottom: 96, minWidth: 260, paddingVertical: 8, borderRadius: 10, backgroundColor: "rgba(20,20,24,0.96)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}>
+                        <Text style={{ color: "#8b8b98", fontSize: 11, fontWeight: "700", paddingHorizontal: 14, paddingVertical: 6 }}>
+                            {menu === "audio" ? "AUDIO TRACK" : "SUBTITLE TRACK"}
+                        </Text>
+                        {(menu === "audio" ? audioTracks : subtitleTracks).map(track => (
+                            <Pressable
+                                key={track.id}
+                                onPress={() => menu === "audio" ? pickAudio(track.id) : pickSubtitle(track.id)}
+                                style={{ paddingHorizontal: 14, paddingVertical: 9, backgroundColor: (menu === "audio" ? currentAudio : currentSub) === track.id ? "rgba(109,92,240,0.28)" : "transparent" }}
+                            >
+                                <Text style={{ color: "#fff", fontSize: 13 }}>{track.label}{track.codec ? ` · ${track.codec}` : ""}</Text>
+                            </Pressable>
+                        ))}
+                        {menu === "sub" ? (
+                            <Pressable onPress={() => pickSubtitle(null)} style={{ paddingHorizontal: 14, paddingVertical: 9, backgroundColor: currentSub === null ? "rgba(109,92,240,0.28)" : "transparent" }}>
+                                <Text style={{ color: "#fff", fontSize: 13 }}>Off</Text>
+                            </Pressable>
+                        ) : null}
+                        {(menu === "audio" ? audioTracks : subtitleTracks).length === 0 ? (
+                            <Text style={{ color: "#8b8b98", fontSize: 12, paddingHorizontal: 14, paddingVertical: 9 }}>No tracks reported yet</Text>
+                        ) : null}
                     </View>
                 ) : null}
             </View>
