@@ -1,3 +1,4 @@
+import { useTVEventHandler } from "@/lib/tv-compat"
 import { getClientIdentity } from "@/api/client/client-identity"
 import type { Anime_Episode, Onlinestream_VideoSource } from "@/api/generated/types"
 import { useGetContinuityWatchHistory } from "@/api/hooks/continuity.hooks"
@@ -66,19 +67,7 @@ import { useRouter } from "expo-router"
 import { useAtom, useAtomValue } from "jotai/react"
 import { SkipForward } from "lucide-react-native"
 import React from "react"
-import {
-    ActivityIndicator,
-    AppState,
-    BackHandler,
-    Dimensions,
-    Platform,
-    Pressable as RNPressable,
-    StatusBar,
-    Text,
-    useTVEventHandler,
-    useWindowDimensions,
-    View,
-} from "react-native"
+import { ActivityIndicator, AppState, BackHandler, Dimensions, Platform, Pressable as RNPressable, StatusBar, Text, useWindowDimensions, View } from "react-native"
 import { Gesture, GestureDetector, GestureHandlerRootView, Pressable } from "react-native-gesture-handler"
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"

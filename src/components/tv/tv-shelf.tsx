@@ -1,3 +1,4 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import type { AL_BaseAnime } from "@/api/generated/types"
 import { useTVFocus } from "@/components/tv/tv-focus"
 import { TVMediaCard } from "@/components/tv/tv-media-card"
@@ -7,7 +8,7 @@ import { Ionicons } from "@/lib/icons/Ionicons"
 import type { TVMediaMeta } from "@/lib/tv/tv-media-meta"
 import { router } from "expo-router"
 import * as React from "react"
-import { Animated, FlatList, Pressable, Text, TVFocusGuideView, View } from "react-native"
+import { Animated, FlatList, Pressable, Text, View } from "react-native"
 
 export type { TVMediaMeta } from "@/lib/tv/tv-media-meta"
 

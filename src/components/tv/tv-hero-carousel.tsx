@@ -1,3 +1,4 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import { TVButton, TVPillButton } from "@/components/tv/tv-focus"
 import { TVScoreBadge } from "@/components/tv/tv-score-badge"
 import { TV, tvSize } from "@/components/tv/tv-scale"
@@ -6,7 +7,7 @@ import { Ionicons } from "@/lib/icons/Ionicons"
 import { Image } from "expo-image"
 import { LinearGradient } from "expo-linear-gradient"
 import * as React from "react"
-import { Pressable, Text, TVFocusGuideView, View } from "react-native"
+import { Pressable, Text, View } from "react-native"
 
 const ROTATE_MS = 10000
 

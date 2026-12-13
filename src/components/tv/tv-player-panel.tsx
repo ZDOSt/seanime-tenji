@@ -1,3 +1,4 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import type { Anime_Episode, Onlinestream_VideoSource } from "@/api/generated/types"
 import {
     AUDIO_DELAY_STEP,
@@ -32,7 +33,7 @@ import {
     Type,
 } from "lucide-react-native"
 import * as React from "react"
-import { Animated, FlatList, Platform, Pressable, ScrollView, Text, TVFocusGuideView, View } from "react-native"
+import { Animated, FlatList, Platform, Pressable, ScrollView, Text, View } from "react-native"
 
 type Props = {
     panel: PlayerPanel

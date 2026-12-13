@@ -1,3 +1,4 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import type {
     Anime_Episode,
     AL_AnimeDetailsById_Media_Characters_Edges,
@@ -22,7 +23,7 @@ import {
 import { Image } from "expo-image"
 import { LinearGradient } from "expo-linear-gradient"
 import * as React from "react"
-import { ScrollView, Text, View, Animated, Pressable, FlatList, TVFocusGuideView } from "react-native"
+import { ScrollView, Text, View, Animated, Pressable, FlatList } from "react-native"
 import { useAnimeEntryScreen } from "@/components/features/media/anime-entry-screen-context"
 import { useIsServerConnected, useServerConnectionState, useServerLocalAnimeEntry, useServerLocalIdentity } from "@/lib/offline"
 import { usePlaybackCoordinator } from "@/lib/player"

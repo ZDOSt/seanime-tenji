@@ -1,3 +1,4 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import type { Anime_Entry, Anime_Episode, Onlinestream_Episode } from "@/api/generated/types"
 import { animeEntryPlaybackIntentAtom } from "@/atoms/anime-entry.atoms"
 import { useServerStatus } from "@/atoms/server.atoms"
@@ -16,7 +17,7 @@ import { cn } from "@/lib/utils"
 import { Ionicons } from "@expo/vector-icons"
 import { useAtom } from "jotai"
 import * as React from "react"
-import { ActivityIndicator, Pressable, Text, useWindowDimensions, View, Platform, FlatList, TVFocusGuideView } from "react-native"
+import { ActivityIndicator, Pressable, Text, useWindowDimensions, View, Platform, FlatList } from "react-native"
 
 import { TVEpisodeCard, TVEpisodeGrid, TVEpisodePlayButton, TVPillButton, TV, tvSize, TVOnlinestreamManualMatchDrawer } from "@/components/tv"
 

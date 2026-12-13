@@ -1,8 +1,9 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import { TVDrawer } from "@/components/tv/tv-drawer"
 import { TVButton } from "@/components/tv/tv-focus"
 import { tvSize } from "@/components/tv/tv-scale"
 import * as React from "react"
-import { Text, TVFocusGuideView, View } from "react-native"
+import { Text, View } from "react-native"
 
 type Props = {
     open: boolean

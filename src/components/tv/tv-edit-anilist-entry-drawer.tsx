@@ -1,3 +1,4 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import type { AL_MediaListStatus, Anime_Entry } from "@/api/generated/types"
 import { useDeleteAnilistListEntry, useEditAnilistListEntry } from "@/api/hooks/anilist.hooks"
 import {
@@ -16,7 +17,7 @@ import { tvSize } from "@/components/tv/tv-scale"
 import { useIsServerConnected } from "@/lib/offline"
 import { Ionicons } from "@expo/vector-icons"
 import * as React from "react"
-import { FlatList, Pressable, ScrollView, Text, TVFocusGuideView, View } from "react-native"
+import { FlatList, Pressable, ScrollView, Text, View } from "react-native"
 
 type Props = {
     entry: Anime_Entry

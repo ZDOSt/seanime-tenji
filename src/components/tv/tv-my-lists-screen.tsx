@@ -1,3 +1,4 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import type {
     AL_AnimeCollection_MediaListCollection_Lists,
     AL_BaseAnime,
@@ -32,14 +33,7 @@ import {
 import Ionicons from "@expo/vector-icons/Ionicons"
 import { useIsFocused } from "expo-router"
 import * as React from "react"
-import {
-    FlatList,
-    Pressable,
-    ScrollView,
-    Text,
-    TVFocusGuideView,
-    View,
-} from "react-native"
+import { FlatList, Pressable, ScrollView, Text, View } from "react-native"
 
 const ORDER: AL_MediaListStatus[] = [
     "CURRENT",

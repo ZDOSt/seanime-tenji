@@ -35,9 +35,10 @@ import { useAtomValue } from "jotai"
 import * as React from "react"
 import { ActivityIndicator, Alert, Platform, ScrollView, Text, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { isTVInterface } from "@/lib/desktop-platform"
 
 export default function ProfileScreen() {
-    if (Platform.isTV) {
+    if (isTVInterface) {
         return <TVSettingsScreen />
     }
 

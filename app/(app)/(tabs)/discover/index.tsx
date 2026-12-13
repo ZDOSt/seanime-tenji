@@ -39,6 +39,7 @@ import { router } from "expo-router"
 import * as React from "react"
 import { ActivityIndicator, Platform, Pressable, Text, useWindowDimensions, View, ViewToken } from "react-native"
 import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated"
+import { isTVInterface } from "@/lib/desktop-platform"
 
 type DiscoverMode = "anime" | "manga"
 
@@ -65,7 +66,7 @@ type DiscoverAnimeSectionItem = (typeof DISCOVER_ANIME_SECTION_ITEMS)[number]
 type DiscoverMangaSectionItem = (typeof DISCOVER_MANGA_SECTION_ITEMS)[number]
 
 export default function DiscoverScreen() {
-    if (Platform.isTV) {
+    if (isTVInterface) {
         return <TVDiscoverScreen />
     }
 

@@ -1,3 +1,5 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
+import { useTVEventHandler } from "@/lib/tv-compat"
 import { BUFFER_FILL } from "@/components/features/player/constants"
 import { formatTime, isSkippableChapter } from "@/components/features/player/helpers"
 import { useTVFocus } from "@/components/tv/tv-focus"
@@ -16,14 +18,7 @@ import {
     X,
 } from "lucide-react-native"
 import * as React from "react"
-import {
-    Animated,
-    Pressable,
-    Text,
-    TVFocusGuideView,
-    useTVEventHandler,
-    View,
-} from "react-native"
+import { Animated, Pressable, Text, View } from "react-native"
 
 const FOCUS_BORDER = TV.focusColor
 

@@ -1,8 +1,9 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import type { Anime_Episode } from "@/api/generated/types"
 import { TV, tvSize } from "@/components/tv/tv-scale"
 import { TVSectionHeader } from "@/components/tv/tv-section-header"
 import * as React from "react"
-import { FlatList, TVFocusGuideView, View } from "react-native"
+import { FlatList, View } from "react-native"
 import { TVEpisodeCard } from "./tv-episode-card"
 
 export interface TVEpisodeShelfProps {

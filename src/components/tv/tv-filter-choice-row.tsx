@@ -1,7 +1,8 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import { TVPillButton } from "@/components/tv/tv-focus"
 import { tvSize } from "@/components/tv/tv-scale"
 import * as React from "react"
-import { FlatList, Text, TVFocusGuideView, View } from "react-native"
+import { FlatList, Text, View } from "react-native"
 
 export type TVFilterChoice = {
     value: string

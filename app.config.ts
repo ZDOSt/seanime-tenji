@@ -20,6 +20,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         icon: "./src/assets/images/icon.png",
         scheme: "seanime",
         userInterfaceStyle: "automatic",
+        // Desktop build: the same app compiled by react-native-web and hosted by the Electron shell.
+        web: {
+            bundler: "metro",
+            output: "single",
+        },
         runtimeVersion: `${version}-zdost${isTV ? "-tv" : ""}`,
         updates: !otaEnabled ? {
             enabled: false,

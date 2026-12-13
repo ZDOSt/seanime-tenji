@@ -1,8 +1,9 @@
+import { useTVEventHandler } from "@/lib/tv-compat"
 import { TV, tvSize } from "@/components/tv/tv-scale"
 import { cn } from "@/lib/utils"
 import { useSegments } from "expo-router"
 import * as React from "react"
-import { Animated, Pressable, type PressableProps, Text, useTVEventHandler, View } from "react-native"
+import { Animated, Pressable, type PressableProps, Text, View } from "react-native"
 
 type TVNavigationContextValue = {
     destination: React.ElementRef<typeof Pressable> | null

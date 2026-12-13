@@ -1,3 +1,4 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import type { AL_BaseAnime } from "@/api/generated/types"
 import { TVMediaGrid } from "@/components/tv/tv-media-grid"
 import { TV, tvSize } from "@/components/tv/tv-scale"
@@ -5,7 +6,7 @@ import { useHomeRowMedia } from "@/hooks/use-home-row-media"
 import type { HomeRowKind, HomeRowSource } from "@/lib/home/home-row-source"
 import { router } from "expo-router"
 import * as React from "react"
-import { ActivityIndicator, Text, TVFocusGuideView, View } from "react-native"
+import { ActivityIndicator, Text, View } from "react-native"
 
 const EMPTY_COPY: Record<HomeRowKind, { title: string, text: string }> = {
     "library": {

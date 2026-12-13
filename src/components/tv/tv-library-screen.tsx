@@ -1,3 +1,4 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import type {
     AL_AnimeCollection,
     AL_BaseAnime,
@@ -49,7 +50,7 @@ import {
 import { router, useFocusEffect, useIsFocused } from "expo-router"
 import { useSetAtom } from "jotai"
 import * as React from "react"
-import { FlatList, ScrollView, Text, TVFocusGuideView, View } from "react-native"
+import { FlatList, ScrollView, Text, View } from "react-native"
 import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated"
 
 type Shelf = {

@@ -1,3 +1,4 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import type { AL_BaseAnime } from "@/api/generated/types"
 import { useServerStatus } from "@/atoms/server.atoms"
 import {
@@ -21,7 +22,7 @@ import { consumeTVHomeRowFocus, rememberTVHomeRowFocus } from "@/lib/tv/tv-home-
 import Ionicons from "@expo/vector-icons/Ionicons"
 import { router, useFocusEffect, useIsFocused } from "expo-router"
 import * as React from "react"
-import { FlatList, Pressable, ScrollView, Text, TVFocusGuideView, View } from "react-native"
+import { FlatList, Pressable, ScrollView, Text, View } from "react-native"
 
 type Shelf = {
     key: string

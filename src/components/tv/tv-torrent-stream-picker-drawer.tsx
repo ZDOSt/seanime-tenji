@@ -1,3 +1,4 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import {
     Anime_Episode,
     Debrid_TorrentItemInstantAvailability,
@@ -22,7 +23,7 @@ import type { TVInputHandle } from "@/components/tv/tv-input"
 import { TV, tvSize } from "@/components/tv/tv-scale"
 import { Ionicons } from "@expo/vector-icons"
 import * as React from "react"
-import { Animated, FlatList, Pressable, ScrollView, Text, TVFocusGuideView, View } from "react-native"
+import { Animated, FlatList, Pressable, ScrollView, Text, View } from "react-native"
 
 type TVTorrentStreamPickerDrawerProps = {
     open: boolean;

@@ -36,12 +36,13 @@ import * as React from "react"
 import { Platform, RefreshControl, Text, View } from "react-native"
 import Animated, { SharedValue, useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { isTVInterface } from "@/lib/desktop-platform"
 
 /** Key used to remember this screen's scroll position and last opened show. */
 const LIBRARY_LIST_KEY = "library-home"
 
 export default function LibraryScreen() {
-    if (Platform.isTV) {
+    if (isTVInterface) {
         return <TVLibraryScreen />
     }
 

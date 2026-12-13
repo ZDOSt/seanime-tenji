@@ -1,3 +1,4 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import { useTVFocus, useTVNavigationRegistration } from "@/components/tv/tv-focus"
 import { TV, tvSize } from "@/components/tv/tv-scale"
 import { IMAGES } from "@/constants/images"
@@ -5,7 +6,7 @@ import Ionicons from "@expo/vector-icons/Ionicons"
 import { Image } from "expo-image"
 import { router, useSegments } from "expo-router"
 import * as React from "react"
-import { ActivityIndicator, Animated, Pressable, Text, TVFocusGuideView, View } from "react-native"
+import { ActivityIndicator, Animated, Pressable, Text, View } from "react-native"
 
 const ITEMS = [
     {

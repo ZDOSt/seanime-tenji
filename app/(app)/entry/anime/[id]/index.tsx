@@ -13,6 +13,7 @@ import { resolveOfflineAnimeEntry } from "@/lib/offline/offline-entry-resolver"
 import { router, useLocalSearchParams } from "expo-router"
 import * as React from "react"
 import { Platform, Text, TouchableOpacity, View } from "react-native"
+import { isTVInterface } from "@/lib/desktop-platform"
 
 const VALID_VIEWS = new Set<AnimeEntryView>(["library", "torrentstream", "onlinestream", "info", "downloaded", "server-local"])
 
@@ -23,19 +24,19 @@ export default function Screen() {
             ? (initialView as AnimeEntryView)
             : undefined
     const view = requestedView
-        ? (Platform.isTV ? tvEntryView(requestedView) : requestedView)
+        ? (isTVInterface ? tvEntryView(requestedView) : requestedView)
         : undefined
 
     const { data: entry, isLoading, isFetching, refetch } = useGetAnimeEntry(id)
     const serverLocalEntry = useServerLocalAnimeEntry(Number(id))
     const offlineEntry = React.useMemo(
-        () => Platform.isTV ? serverLocalEntry : resolveOfflineAnimeEntry(Number(id), serverLocalEntry),
+        () => isTVInterface ? serverLocalEntry : resolveOfflineAnimeEntry(Number(id), serverLocalEntry),
         [id, serverLocalEntry],
     )
     const resolvedEntry = entry?.media ? entry : offlineEntry
 
     React.useEffect(() => {
-        if (Platform.isTV) return
+        if (isTVInterface) return
         if (!entry?.media) return
         if (getDownloadedEpisodesForMedia(entry.mediaId).length === 0) return
 

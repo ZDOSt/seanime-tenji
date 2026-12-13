@@ -5,6 +5,7 @@ import { TVNavigationProvider } from "@/components/tv/tv-focus"
 import { Tabs } from "expo-router"
 import * as React from "react"
 import { Platform, View } from "react-native"
+import { isTVInterface } from "@/lib/desktop-platform"
 
 export default function TabLayout() {
 
@@ -49,7 +50,7 @@ export default function TabLayout() {
         },
     ]
 
-    if (Platform.isTV) {
+    if (isTVInterface) {
         return (
             <TVNavigationProvider>
                 <View className="flex-1 bg-background">

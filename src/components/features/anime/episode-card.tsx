@@ -1,8 +1,9 @@
+import { useTVEventHandler } from "@/lib/tv-compat"
 import { SeaImage } from "@/components/shared/sea-image"
 import type { ContinueWatchingBadge } from "@/lib/continue-watching-meta"
 import { getEpisodeCardWidth } from "@/lib/responsive-card-layout"
 import * as React from "react"
-import { Animated, Platform, Pressable, Text, useTVEventHandler, useWindowDimensions, View } from "react-native"
+import { Animated, Platform, Pressable, Text, useWindowDimensions, View } from "react-native"
 
 type EpisodeCardProps = {
     cardWidth?: number

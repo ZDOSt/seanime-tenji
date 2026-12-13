@@ -1,9 +1,10 @@
 import { useLocalSearchParams } from "expo-router"
 import { Platform } from "react-native"
+import { isTVInterface } from "@/lib/desktop-platform"
 
 type MangaReaderModule = typeof import("@/components/features/manga/reader/manga-reader-screen")
 
-const MangaReaderScreen = Platform.isTV
+const MangaReaderScreen = isTVInterface
     ? null
     : (require("@/components/features/manga/reader/manga-reader-screen") as MangaReaderModule).MangaReaderScreen
 

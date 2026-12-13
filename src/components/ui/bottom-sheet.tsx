@@ -1,3 +1,4 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import { NAV_THEME } from "@/lib/constants"
 import BottomSheet, {
     BottomSheetBackdrop,
@@ -7,7 +8,7 @@ import BottomSheet, {
 } from "@gorhom/bottom-sheet"
 import { Portal } from "@rn-primitives/portal"
 import React, { useCallback, useId, useMemo, useRef } from "react"
-import { BackHandler, Modal, Platform, ScrollView, Text, TVFocusGuideView, View } from "react-native"
+import { BackHandler, Modal, Platform, ScrollView, Text, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 type BottomSheetProps = {

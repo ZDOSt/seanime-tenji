@@ -1,8 +1,9 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import { TV, tvSize } from "./tv-scale"
 import { TVPillButton } from "./tv-focus"
 import { TVSectionHeader } from "./tv-section-header"
 import * as React from "react"
-import { FlatList, TVFocusGuideView, View } from "react-native"
+import { FlatList, View } from "react-native"
 
 export interface TVEpisodeGridProps<T> {
     title: string

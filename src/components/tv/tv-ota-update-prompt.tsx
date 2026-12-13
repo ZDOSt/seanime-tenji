@@ -1,3 +1,4 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import { TVDrawer } from "@/components/tv/tv-drawer"
 import { TVButton } from "@/components/tv/tv-focus"
 import { tvSize } from "@/components/tv/tv-scale"
@@ -11,7 +12,7 @@ import {
 import { toast } from "@/lib/utils/toast"
 import * as Updates from "expo-updates"
 import * as React from "react"
-import { ActivityIndicator, Text, TVFocusGuideView, View } from "react-native"
+import { ActivityIndicator, Text, View } from "react-native"
 
 type Stage = "ready" | "downloading" | "restart" | "restarting"
 

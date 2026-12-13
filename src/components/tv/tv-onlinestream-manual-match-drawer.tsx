@@ -1,5 +1,6 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import * as React from "react"
-import { View, Text, ScrollView, Pressable, ActivityIndicator, Animated, TVFocusGuideView } from "react-native"
+import { View, Text, ScrollView, Pressable, ActivityIndicator, Animated } from "react-native"
 import { Ionicons } from "@expo/vector-icons"
 import { TVDrawer } from "./tv-drawer"
 import { TVInput, type TVInputHandle } from "./tv-input"

@@ -1,8 +1,9 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import { TVButton } from "@/components/tv/tv-focus"
 import { tvSize } from "@/components/tv/tv-scale"
 import { Ionicons } from "@expo/vector-icons"
 import * as React from "react"
-import { Animated, Modal, Pressable, Text, View, TVFocusGuideView, ViewStyle } from "react-native"
+import { Animated, Modal, Pressable, Text, View, ViewStyle } from "react-native"
 
 type TVDrawerProps = {
     open: boolean

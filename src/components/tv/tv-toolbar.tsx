@@ -1,6 +1,7 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import { TV, tvSize } from "@/components/tv/tv-scale"
 import * as React from "react"
-import { TVFocusGuideView, View } from "react-native"
+import { View } from "react-native"
 
 type Props = {
     children: React.ReactNode

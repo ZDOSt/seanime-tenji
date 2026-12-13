@@ -1,3 +1,4 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import type { AL_MediaStatus } from "@/api/generated/types"
 import { TVDrawer } from "@/components/tv/tv-drawer"
 import { TVFilterChoiceRow } from "@/components/tv/tv-filter-choice-row"
@@ -21,7 +22,7 @@ import {
 } from "@/lib/utils/filtering"
 import { Ionicons } from "@expo/vector-icons"
 import * as React from "react"
-import { ScrollView, TVFocusGuideView, View } from "react-native"
+import { ScrollView, View } from "react-native"
 
 type Props = {
     open: boolean

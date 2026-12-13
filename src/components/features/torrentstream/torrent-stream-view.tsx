@@ -1,3 +1,4 @@
+import { TVFocusGuideView } from "@/lib/tv-compat"
 import { Anime_Entry, Anime_Episode } from "@/api/generated/types"
 import { useServerStatus } from "@/atoms/server.atoms"
 import { EpisodeCardList } from "@/components/features/anime/episode-card-list"
@@ -7,7 +8,7 @@ import { SegmentedControl } from "@/components/shared/segmented-control"
 import { Surface } from "@/components/shared/surface"
 import { getEpisodeSpoilerState, getSequentialContinueWatchingSpoilerActive } from "@/lib/anime-spoilers"
 import * as React from "react"
-import { Platform, Pressable, Text, TVFocusGuideView, View } from "react-native"
+import { Platform, Pressable, Text, View } from "react-native"
 import { Ionicons } from "@expo/vector-icons"
 import type { StreamMode } from "./use-torrent-stream-controller"
 
