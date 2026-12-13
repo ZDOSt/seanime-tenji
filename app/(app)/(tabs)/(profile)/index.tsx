@@ -22,6 +22,7 @@ import {
 } from "@/lib/downloads"
 import { useIsServerConnected, useManualOfflineMode, useServerConnectionState } from "@/lib/offline"
 import { checkForOtaUpdateManually, getOtaVersionInfo } from "@/lib/ota/updates"
+import * as Updates from "expo-updates"
 import { type ActiveStreamSession, activeStreamSessionAtom } from "@/lib/player"
 import { getPlayerPreferences } from "@/lib/player/player-preferences"
 import { downloadLabel, playerLabel, streamLabel } from "@/lib/profile/profile-info"
@@ -383,22 +384,19 @@ function MobileProfileScreen() {
                             onPress={handleCheckForAppReleaseUpdatePress}
                             hideChevron
                         />
-                        <RowDivider />
-                        {/*<ProfileMenuItem*/}
-                        {/*    icon="cloud-download-outline"*/}
-                        {/*    label="OTA Version"*/}
-                        {/*    detail={`${otaVersionInfo.otaVersion} · ${otaVersionInfo.detail}`}*/}
-                        {/*    hideChevron*/}
-                        {/*/>*/}
-                        <RowDivider />
-                        <ProfileMenuItem
-                            icon="code-download-outline"
-                            label="Check OTA Update"
-                            detail={isCheckingOtaUpdate ? "Checking update server" : undefined}
-                            accessory={isCheckingOtaUpdate ? <ActivityIndicator size="small" color="rgba(255,255,255,0.45)" /> : undefined}
-                            onPress={handleCheckForOtaUpdatePress}
-                            hideChevron
-                        />
+                        {Updates.isEnabled && (
+                            <>
+                                <RowDivider />
+                                <ProfileMenuItem
+                                    icon="code-download-outline"
+                                    label="Check OTA Update"
+                                    detail={isCheckingOtaUpdate ? "Checking update server" : undefined}
+                                    accessory={isCheckingOtaUpdate ? <ActivityIndicator size="small" color="rgba(255,255,255,0.45)" /> : undefined}
+                                    onPress={handleCheckForOtaUpdatePress}
+                                    hideChevron
+                                />
+                            </>
+                        )}
                         <RowDivider />
                         <ProfileMenuItem
                             icon="server-outline"

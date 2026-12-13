@@ -4,7 +4,9 @@ import { TVConfirmDrawer } from "@/components/tv/tv-confirm-drawer"
 import { usePreferredFocus, useTVFocus } from "@/components/tv/tv-focus"
 import { TV, tvSize } from "@/components/tv/tv-scale"
 import { useServerConnectionState } from "@/lib/offline"
+import { checkForAppReleaseUpdateManually } from "@/lib/app-release-updates"
 import { checkForOtaUpdateManually, getOtaVersionInfo } from "@/lib/ota/updates"
+import * as Updates from "expo-updates"
 import { getPlatformExternalPlayers, openExternalPlayerURL } from "@/lib/player/external-players"
 import { getPlayerPreferences } from "@/lib/player/player-preferences"
 import { toast } from "@/lib/utils/toast"
@@ -191,6 +193,7 @@ export function TVSettingsScreen() {
     const [confirm, setConfirm] = React.useState<Confirm>(null)
     const [clearing, setClearing] = React.useState(false)
     const [checkingOta, setCheckingOta] = React.useState(false)
+    const [checkingRelease, setCheckingRelease] = React.useState(false)
     const [playerPickerOpen, setPlayerPickerOpen] = React.useState(false)
     const [testingPlayer, setTestingPlayer] = React.useState(false)
     const [externalPlayerLabel, setExternalPlayerLabel] = React.useState(() =>
@@ -223,6 +226,12 @@ export function TVSettingsScreen() {
             }
         })()
     }, [clearing])
+
+    const checkRelease = React.useCallback(() => {
+        if (checkingRelease) return
+        setCheckingRelease(true)
+        void checkForAppReleaseUpdateManually().finally(() => setCheckingRelease(false))
+    }, [checkingRelease])
 
     const checkOta = React.useCallback(() => {
         if (checkingOta) return
@@ -373,14 +382,28 @@ export function TVSettingsScreen() {
                         />
                         <Divider />
                         <SettingsRow
-                            label={checkingOta ? "Checking for Update…" : "Check OTA Update"}
-                            detail={`${version.otaVersion} · ${version.detail}`}
-                            icon="code-download-outline"
-                            disabled={checkingOta}
-                            onPress={checkOta}
-                            trailing={checkingOta ? <ActivityIndicator size="small" color="white" /> : undefined}
+                            label={checkingRelease ? "Checking for Update…" : "Check New Release"}
+                            detail="Looks for a newer APK on our release feed"
+                            icon="reload-circle-outline"
+                            disabled={checkingRelease}
+                            onPress={checkRelease}
+                            trailing={checkingRelease ? <ActivityIndicator size="small" color="white" /> : undefined}
                             showChevron={false}
                         />
+                        {Updates.isEnabled && (
+                            <>
+                                <Divider />
+                                <SettingsRow
+                                    label={checkingOta ? "Checking for Update…" : "Check OTA Update"}
+                                    detail={`${version.otaVersion} · ${version.detail}`}
+                                    icon="code-download-outline"
+                                    disabled={checkingOta}
+                                    onPress={checkOta}
+                                    trailing={checkingOta ? <ActivityIndicator size="small" color="white" /> : undefined}
+                                    showChevron={false}
+                                />
+                            </>
+                        )}
                         <Divider />
                         <SettingsRow
                             ref={serverRef}
