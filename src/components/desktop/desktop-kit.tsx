@@ -109,9 +109,9 @@ export function useDesktopKeyNavigation() {
             }
             event.preventDefault()
 
-            const rowKey = card.dataset.deskRow ?? ""
+            const row = card.closest("[data-desk-row]") as HTMLElement | null
+            const rowKey = row?.dataset.deskRow ?? ""
             if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-                const row = document.querySelector(`[data-desk-row="${rowKey}"]`)
                 const cards = Array.from(row?.querySelectorAll("[data-desk-card]") ?? []) as HTMLElement[]
                 const index = cards.indexOf(card)
                 const next = cards[index + (forward ? 1 : -1)]
@@ -120,12 +120,13 @@ export function useDesktopKeyNavigation() {
             }
 
             const rows = Array.from(document.querySelectorAll("[data-desk-row]")) as HTMLElement[]
-            const rowIndex = rows.findIndex(row => row.dataset.deskRow === rowKey)
+            const rowIndex = rows.indexOf(row as HTMLElement)
+            if (rowIndex < 0) return
             const targetRow = rows[rowIndex + (forward ? 1 : -1)]
             if (!targetRow) return
             const targetCards = Array.from(targetRow.querySelectorAll("[data-desk-card]")) as HTMLElement[]
             if (!targetCards.length) return
-            const currentCards = Array.from(document.querySelector(`[data-desk-row="${rowKey}"]`)?.querySelectorAll("[data-desk-card]") ?? []) as HTMLElement[]
+            const currentCards = Array.from(row?.querySelectorAll("[data-desk-card]") ?? []) as HTMLElement[]
             const column = Math.max(0, currentCards.indexOf(card))
             targetCards[Math.min(column, targetCards.length - 1)]?.focus()
         }
