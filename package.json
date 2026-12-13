@@ -113,7 +113,9 @@
         "tailwindcss": "^4.1.0",
         "tailwindcss-animate": "^1.0.7",
         "uniwind": "^1.6.3",
-        "zeego": "^3.0.6"
+        "zeego": "^3.0.6",
+        "@mpv-prism/core": "https://seanime.app/assets/mpv-prism/0.1.8/packages/mpv-prism-core-0.1.8.tgz?sha256=bfe81f243f919586396958df4213756413f61901d1216dbcefd8ca497005e24e",
+        "@mpv-prism/react": "https://seanime.app/assets/mpv-prism/0.1.8/packages/mpv-prism-react-0.1.8.tgz?sha256=9fc4358752cdfd421cab2e03fb7b3a9d2482ba10a58eb2bd6503c764d2c755b8"
     },
     "overrides": {
         "zeego": {

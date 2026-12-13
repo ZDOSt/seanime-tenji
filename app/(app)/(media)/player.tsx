@@ -1,4 +1,6 @@
 import { useTVEventHandler } from "@/lib/tv-compat"
+import { isDesktopWeb } from "@/lib/desktop-platform"
+import { DesktopMpvPlayer } from "@/components/desktop/desktop-mpv-player"
 import { getClientIdentity } from "@/api/client/client-identity"
 import type { Anime_Episode, Onlinestream_VideoSource } from "@/api/generated/types"
 import { useGetContinuityWatchHistory } from "@/api/hooks/continuity.hooks"
@@ -99,6 +101,10 @@ function isTorrentSource(source: MobilePlaybackSource | null | undefined) {
 }
 
 export default function PlayerScreen() {
+    if (isDesktopWeb) {
+        return <DesktopMpvPlayer />
+    }
+
     return <PlayerScreenInner />
 }
 
