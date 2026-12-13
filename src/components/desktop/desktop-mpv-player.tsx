@@ -37,7 +37,14 @@ export function DesktopMpvPlayer() {
     const [paused, setPaused] = React.useState(true)
     const [error, setError] = React.useState<string | null>(null)
     const [timedOut, setTimedOut] = React.useState(false)
-    const desktop = typeof window !== "undefined" ? (window as any).seanimeDesktop as { openLogs?: () => Promise<unknown>; toggleFullscreen?: () => Promise<unknown> } | undefined : undefined
+    const desktop = typeof window !== "undefined" ? (window as any).seanimeDesktop as { openLogs?: () => Promise<unknown>; toggleFullscreen?: () => Promise<unknown>; setKeepAwake?: (keepAwake: boolean) => Promise<unknown> } | undefined : undefined
+
+    // Watching a video should keep the display awake; the shell owns the powerSaveBlocker.
+    React.useEffect(() => {
+        if (!desktop?.setKeepAwake) return
+        void desktop.setKeepAwake(true)
+        return () => { void desktop.setKeepAwake?.(false) }
+    }, [desktop?.setKeepAwake])
 
     React.useEffect(() => {
         if (player) return
