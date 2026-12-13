@@ -9,6 +9,13 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native"
  * Desktop playback: the same libmpv engine Tenji uses on Android, rendered into the window by mpv-prism instead of
  * an Android view. Controls are mouse/keyboard first (space, arrows, escape) with a slim overlay for the rest.
  */
+const controlButtonStyle = {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+    backgroundColor: "rgba(255,255,255,0.12)",
+} as const
+
 export function DesktopMpvPlayer() {
     const source = useActivePlaybackSource()
     const player = useMpvPrismPlayer({
@@ -25,7 +32,7 @@ export function DesktopMpvPlayer() {
     const [paused, setPaused] = React.useState(true)
     const [error, setError] = React.useState<string | null>(null)
     const [timedOut, setTimedOut] = React.useState(false)
-    const desktop = typeof window !== "undefined" ? (window as any).seanimeDesktop as { openLogs?: () => Promise<unknown> } | undefined : undefined
+    const desktop = typeof window !== "undefined" ? (window as any).seanimeDesktop as { openLogs?: () => Promise<unknown>; toggleFullscreen?: () => Promise<unknown> } | undefined : undefined
 
     React.useEffect(() => {
         if (player) return
@@ -68,6 +75,47 @@ export function DesktopMpvPlayer() {
         void player.seek(Math.max(0, position + delta))
     }, [player, position])
 
+    const [volume, setVolume] = React.useState(100)
+    const [muted, setMuted] = React.useState(false)
+    const [speed, setSpeed] = React.useState(1)
+    const [barWidth, setBarWidth] = React.useState(0)
+
+    const seekTo = React.useCallback((fraction: number) => {
+        if (!player || duration <= 0) return
+        void player.seek(Math.max(0, Math.min(1, fraction)) * duration)
+    }, [player, duration])
+
+    const changeVolume = React.useCallback((delta: number) => {
+        setVolume(current => {
+            const next = Math.max(0, Math.min(100, current + delta))
+            void player?.setProperty("volume", next)
+            return next
+        })
+    }, [player])
+
+    const toggleMute = React.useCallback(() => {
+        setMuted(current => {
+            void player?.setProperty("mute", !current)
+            return !current
+        })
+    }, [player])
+
+    const cycleSpeed = React.useCallback(() => {
+        const speeds = [1, 1.25, 1.5, 2, 0.75]
+        setSpeed(current => {
+            const next = speeds[(speeds.indexOf(current) + 1) % speeds.length]
+            void player?.setProperty("speed", next)
+            return next
+        })
+    }, [player])
+
+    const nextAudio = React.useCallback(() => void player?.command(["cycle", "audio"]), [player])
+    const nextSubtitle = React.useCallback(() => void player?.command(["cycle", "sub"]), [player])
+    const toggleFullscreen = React.useCallback(() => {
+        if (desktop?.toggleFullscreen) void desktop.toggleFullscreen()
+        else void player?.command(["cycle", "fullscreen"])
+    }, [desktop, player])
+
     const close = React.useCallback(() => {
         void player?.stop()
         router.back()
@@ -80,13 +128,18 @@ export function DesktopMpvPlayer() {
                 togglePlayback()
             } else if (event.key === "ArrowRight") seekBy(10)
             else if (event.key === "ArrowLeft") seekBy(-10)
-            else if (event.key === "f") void player?.command(["cycle", "fullscreen"])
+            else if (event.key === "ArrowUp") changeVolume(5)
+            else if (event.key === "ArrowDown") changeVolume(-5)
+            else if (event.key === "m") toggleMute()
+            else if (event.key === "v") nextAudio()
+            else if (event.key === "c") nextSubtitle()
+            else if (event.key === "f") toggleFullscreen()
             else if (event.key === "Escape") close()
             setShowControls(true)
         }
         window.addEventListener("keydown", onKey)
         return () => window.removeEventListener("keydown", onKey)
-    }, [togglePlayback, seekBy, close, player])
+    }, [togglePlayback, seekBy, close, player, changeVolume, toggleMute, nextAudio, nextSubtitle, toggleFullscreen])
 
     React.useEffect(() => {
         if (hideTimer.current) clearTimeout(hideTimer.current)
@@ -135,17 +188,51 @@ export function DesktopMpvPlayer() {
                 ) : null}
                 {showControls ? (
                     <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: 24, backgroundColor: "rgba(0,0,0,0.55)" }}>
-                        <Pressable onPress={() => setShowControls(true)} style={{ height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.2)", marginBottom: 14 }}>
-                            <View style={{ width: `${duration > 0 ? Math.min(100, (position / duration) * 100) : 0}%`, height: 6, borderRadius: 3, backgroundColor: DESKTOP.accent }} />
-                        </Pressable>
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
-                            <Pressable onPress={togglePlayback}>
-                                <Text style={{ color: "#fff", fontSize: 20 }}>{paused ? "▶" : "❚❚"}</Text>
+                        <View
+                            onLayout={event => setBarWidth(event.nativeEvent.layout.width)}
+                            onPointerDown={(event: any) => {
+                                const x = event.nativeEvent.offsetX ?? event.nativeEvent.locationX ?? 0
+                                if (barWidth > 0) seekTo(x / barWidth)
+                            }}
+                            style={{ height: 8, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.2)", marginBottom: 14, justifyContent: "center" }}
+                        >
+                            <View style={{ width: `${duration > 0 ? Math.min(100, (position / duration) * 100) : 0}%`, height: 8, borderRadius: 4, backgroundColor: DESKTOP.accent }} />
+                        </View>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+                            <Pressable onPress={togglePlayback} style={controlButtonStyle}>
+                                <Text style={{ color: "#fff", fontSize: 18 }}>{paused ? "▶" : "❚❚"}</Text>
                             </Pressable>
-                            <Text style={{ color: "#fff", fontVariant: ["tabular-nums"] }}>{format(position)} / {format(duration)}</Text>
-                            <Text style={{ color: "#fff", flex: 1 }} numberOfLines={1}>{title}{episode ? ` · ${episode}` : ""}</Text>
-                            <Pressable onPress={close}>
-                                <Text style={{ color: "#fff", fontSize: 16 }}>Close</Text>
+                            <Pressable onPress={() => seekBy(-10)} style={controlButtonStyle}>
+                                <Text style={{ color: "#fff", fontSize: 13 }}>-10s</Text>
+                            </Pressable>
+                            <Pressable onPress={() => seekBy(10)} style={controlButtonStyle}>
+                                <Text style={{ color: "#fff", fontSize: 13 }}>+10s</Text>
+                            </Pressable>
+                            <Text style={{ color: "#fff", fontVariant: ["tabular-nums"], fontSize: 13 }}>{format(position)} / {format(duration)}</Text>
+                            <Text style={{ color: "#fff", flex: 1, fontSize: 13 }} numberOfLines={1}>{title}{episode ? ` · ${episode}` : ""}</Text>
+                            <Pressable onPress={nextAudio} style={controlButtonStyle}>
+                                <Text style={{ color: "#fff", fontSize: 13 }}>Audio</Text>
+                            </Pressable>
+                            <Pressable onPress={nextSubtitle} style={controlButtonStyle}>
+                                <Text style={{ color: "#fff", fontSize: 13 }}>Subs</Text>
+                            </Pressable>
+                            <Pressable onPress={cycleSpeed} style={controlButtonStyle}>
+                                <Text style={{ color: "#fff", fontSize: 13 }}>{speed}x</Text>
+                            </Pressable>
+                            <Pressable onPress={() => changeVolume(-10)} style={controlButtonStyle}>
+                                <Text style={{ color: "#fff", fontSize: 13 }}>Vol-</Text>
+                            </Pressable>
+                            <Pressable onPress={() => changeVolume(10)} style={controlButtonStyle}>
+                                <Text style={{ color: "#fff", fontSize: 13 }}>Vol+</Text>
+                            </Pressable>
+                            <Pressable onPress={toggleMute} style={controlButtonStyle}>
+                                <Text style={{ color: "#fff", fontSize: 13 }}>{muted ? "Muted" : "Mute"}</Text>
+                            </Pressable>
+                            <Pressable onPress={toggleFullscreen} style={controlButtonStyle}>
+                                <Text style={{ color: "#fff", fontSize: 13 }}>Fullscreen</Text>
+                            </Pressable>
+                            <Pressable onPress={close} style={controlButtonStyle}>
+                                <Text style={{ color: "#fff", fontSize: 13 }}>Close</Text>
                             </Pressable>
                         </View>
                     </View>
