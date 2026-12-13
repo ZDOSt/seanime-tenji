@@ -26,6 +26,7 @@ import { useEffect, useMemo, useState } from "react"
 import { InteractionManager, Platform, RefreshControl, View } from "react-native"
 import Animated, { FadeIn, useSharedValue } from "react-native-reanimated"
 import { TVAnimeEntryScreen } from "@/components/tv/tv-anime-entry-screen"
+import { isTVInterface } from "@/lib/desktop-platform"
 
 type AnimeEntryScreenProps = {
     initialView?: AnimeEntryView
@@ -36,7 +37,7 @@ export function AnimeEntryScreen({ initialView }: AnimeEntryScreenProps) {
     const serverStatus = useServerStatus()
     const hasInitialView = initialView !== undefined
     const requestedView = initialView ?? defaultEntryView(serverStatus, !!entry.libraryData)
-    const startView = Platform.isTV ? tvEntryView(requestedView) : requestedView
+    const startView = isTVInterface ? tvEntryView(requestedView) : requestedView
     const [playbackIntent, setPlaybackIntent] = useAtom(animeEntryPlaybackIntentAtom)
     const isFocused = useIsFocused()
     const connectionState = useServerConnectionState()
@@ -213,7 +214,7 @@ export function AnimeEntryScreen({ initialView }: AnimeEntryScreenProps) {
         if (!isOffline) return
         if (currentView !== "library" && currentView !== "torrentstream" && currentView !== "onlinestream") return
 
-        if (Platform.isTV) {
+        if (isTVInterface) {
             setCurrentView(serverLocalEntry ? "server-local" : "library")
             return
         }
@@ -224,7 +225,7 @@ export function AnimeEntryScreen({ initialView }: AnimeEntryScreenProps) {
     useEffect(() => {
         if (currentView !== "server-local" || serverLocalIdentity) return
 
-        if (Platform.isTV) {
+        if (isTVInterface) {
             setCurrentView("library")
             return
         }
@@ -260,7 +261,7 @@ export function AnimeEntryScreen({ initialView }: AnimeEntryScreenProps) {
         )
     }
 
-    if (Platform.isTV) {
+    if (isTVInterface) {
         return (
             <TVAnimeEntryScreen
                 initialView={startView}
