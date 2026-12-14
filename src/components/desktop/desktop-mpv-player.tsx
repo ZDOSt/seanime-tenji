@@ -311,11 +311,11 @@ export function DesktopMpvPlayer() {
                             {error ?? "The mpv player did not start. The GPU may not support the required frame sharing."}
                         </Text>
                         <View style={{ flexDirection: "row", gap: 12, marginTop: 18 }}>
-                            <Pressable onPress={() => window.location.reload()} style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, backgroundColor: DESKTOP.accent }}>
+                            <Pressable accessibilityRole="button" onPress={() => window.location.reload()} style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, backgroundColor: DESKTOP.accent }}>
                                 <Text style={{ color: "#fff", fontWeight: "700" }}>Retry</Text>
                             </Pressable>
                             {source?.url && desktop?.openExternalPlayer ? (
-                                <Pressable
+                                <Pressable accessibilityRole="button"
                                     onPress={() => {
                                         const headers = source.headers && Object.keys(source.headers).length
                                             ? Object.entries(source.headers).map(([key, value]) => `${key}: ${value}`).join(",")
@@ -328,7 +328,7 @@ export function DesktopMpvPlayer() {
                                 </Pressable>
                             ) : null}
                             {desktop?.openLogs ? (
-                                <Pressable onPress={() => void desktop.openLogs?.()} style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
+                                <Pressable accessibilityRole="button" onPress={() => void desktop.openLogs?.()} style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
                                     <Text style={{ color: "#fff", fontWeight: "700" }}>Open logs</Text>
                                 </Pressable>
                             ) : null}
@@ -354,49 +354,49 @@ export function DesktopMpvPlayer() {
                             ))}
                         </View>
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-                            <Pressable onPress={togglePlayback} style={controlButtonStyle}>
+                            <Pressable accessibilityRole="button" onPress={togglePlayback} style={controlButtonStyle}>
                                 <Text style={{ color: "#fff", fontSize: 18 }}>{paused ? "▶" : "❚❚"}</Text>
                             </Pressable>
-                            <Pressable onPress={() => seekBy(-10)} style={controlButtonStyle}>
+                            <Pressable accessibilityRole="button" onPress={() => seekBy(-10)} style={controlButtonStyle}>
                                 <Text style={{ color: "#fff", fontSize: 13 }}>-10s</Text>
                             </Pressable>
-                            <Pressable onPress={() => seekBy(10)} style={controlButtonStyle}>
+                            <Pressable accessibilityRole="button" onPress={() => seekBy(10)} style={controlButtonStyle}>
                                 <Text style={{ color: "#fff", fontSize: 13 }}>+10s</Text>
                             </Pressable>
                             {chapters.length > 1 ? (
                                 <>
-                                    <Pressable onPress={() => stepChapter(-1)} style={controlButtonStyle}>
+                                    <Pressable accessibilityRole="button" onPress={() => stepChapter(-1)} style={controlButtonStyle}>
                                         <Text style={{ color: "#fff", fontSize: 13 }}>Ch-</Text>
                                     </Pressable>
-                                    <Pressable onPress={() => stepChapter(1)} style={controlButtonStyle}>
+                                    <Pressable accessibilityRole="button" onPress={() => stepChapter(1)} style={controlButtonStyle}>
                                         <Text style={{ color: "#fff", fontSize: 13 }}>Ch+</Text>
                                     </Pressable>
                                 </>
                             ) : null}
                             <Text style={{ color: "#fff", fontVariant: ["tabular-nums"], fontSize: 13 }}>{format(position)} / {format(duration)}</Text>
                             <Text style={{ color: "#fff", flex: 1, fontSize: 13 }} numberOfLines={1}>{title}{episode ? ` · ${episode}` : ""}</Text>
-                            <Pressable onPress={() => setMenu(current => current === "audio" ? null : "audio")} style={controlButtonStyle}>
+                            <Pressable accessibilityRole="button" onPress={() => setMenu(current => current === "audio" ? null : "audio")} style={controlButtonStyle}>
                                 <Text style={{ color: "#fff", fontSize: 13 }} numberOfLines={1}>{audioLabel}</Text>
                             </Pressable>
-                            <Pressable onPress={() => setMenu(current => current === "sub" ? null : "sub")} style={controlButtonStyle}>
+                            <Pressable accessibilityRole="button" onPress={() => setMenu(current => current === "sub" ? null : "sub")} style={controlButtonStyle}>
                                 <Text style={{ color: "#fff", fontSize: 13 }} numberOfLines={1}>{subtitleLabel}</Text>
                             </Pressable>
-                            <Pressable onPress={cycleSpeed} style={controlButtonStyle}>
+                            <Pressable accessibilityRole="button" onPress={cycleSpeed} style={controlButtonStyle}>
                                 <Text style={{ color: "#fff", fontSize: 13 }}>{speed}x</Text>
                             </Pressable>
-                            <Pressable onPress={() => changeVolume(-10)} style={controlButtonStyle}>
+                            <Pressable accessibilityRole="button" onPress={() => changeVolume(-10)} style={controlButtonStyle}>
                                 <Text style={{ color: "#fff", fontSize: 13 }}>Vol-</Text>
                             </Pressable>
-                            <Pressable onPress={() => changeVolume(10)} style={controlButtonStyle}>
+                            <Pressable accessibilityRole="button" onPress={() => changeVolume(10)} style={controlButtonStyle}>
                                 <Text style={{ color: "#fff", fontSize: 13 }}>Vol+</Text>
                             </Pressable>
-                            <Pressable onPress={toggleMute} style={controlButtonStyle}>
+                            <Pressable accessibilityRole="button" onPress={toggleMute} style={controlButtonStyle}>
                                 <Text style={{ color: "#fff", fontSize: 13 }}>{muted ? "Muted" : "Mute"}</Text>
                             </Pressable>
-                            <Pressable onPress={toggleFullscreen} style={controlButtonStyle}>
+                            <Pressable accessibilityRole="button" onPress={toggleFullscreen} style={controlButtonStyle}>
                                 <Text style={{ color: "#fff", fontSize: 13 }}>Fullscreen</Text>
                             </Pressable>
-                            <Pressable onPress={close} style={controlButtonStyle}>
+                            <Pressable accessibilityRole="button" onPress={close} style={controlButtonStyle}>
                                 <Text style={{ color: "#fff", fontSize: 13 }}>Close</Text>
                             </Pressable>
                         </View>
@@ -408,14 +408,14 @@ export function DesktopMpvPlayer() {
                         <Text style={{ color: "#bbb", marginBottom: 20 }}>{title}{episode ? ` · ${episode}` : ""}</Text>
                         <View style={{ flexDirection: "row", gap: 12 }}>
                             {nextIntent ? (
-                                <Pressable onPress={playNextEpisode} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: DESKTOP.accent }}>
+                                <Pressable accessibilityRole="button" onPress={playNextEpisode} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: DESKTOP.accent }}>
                                     <Text style={{ color: "#fff", fontWeight: "700" }}>{`Next episode${nextEpisodeNumber ? ` ${nextEpisodeNumber}` : ""}`}</Text>
                                 </Pressable>
                             ) : null}
-                            <Pressable onPress={replay} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: nextIntent ? "rgba(255,255,255,0.12)" : DESKTOP.accent }}>
+                            <Pressable accessibilityRole="button" onPress={replay} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: nextIntent ? "rgba(255,255,255,0.12)" : DESKTOP.accent }}>
                                 <Text style={{ color: "#fff", fontWeight: "700" }}>Replay</Text>
                             </Pressable>
-                            <Pressable onPress={close} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
+                            <Pressable accessibilityRole="button" onPress={close} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
                                 <Text style={{ color: "#fff", fontWeight: "700" }}>Back to anime</Text>
                             </Pressable>
                         </View>
@@ -427,7 +427,7 @@ export function DesktopMpvPlayer() {
                             {menu === "audio" ? "AUDIO TRACK" : "SUBTITLE TRACK"}
                         </Text>
                         {(menu === "audio" ? audioTracks : subtitleTracks).map(track => (
-                            <Pressable
+                            <Pressable accessibilityRole="button"
                                 key={track.id}
                                 onPress={() => menu === "audio" ? pickAudio(track.id) : pickSubtitle(track.id)}
                                 style={{ paddingHorizontal: 14, paddingVertical: 9, backgroundColor: (menu === "audio" ? currentAudio : currentSub) === track.id ? "rgba(109,92,240,0.28)" : "transparent" }}
@@ -436,7 +436,7 @@ export function DesktopMpvPlayer() {
                             </Pressable>
                         ))}
                         {menu === "sub" ? (
-                            <Pressable onPress={() => pickSubtitle(null)} style={{ paddingHorizontal: 14, paddingVertical: 9, backgroundColor: currentSub === null ? "rgba(109,92,240,0.28)" : "transparent" }}>
+                            <Pressable accessibilityRole="button" onPress={() => pickSubtitle(null)} style={{ paddingHorizontal: 14, paddingVertical: 9, backgroundColor: currentSub === null ? "rgba(109,92,240,0.28)" : "transparent" }}>
                                 <Text style={{ color: "#fff", fontSize: 13 }}>Off</Text>
                             </Pressable>
                         ) : null}

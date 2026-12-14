@@ -295,12 +295,12 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
                     <Text style={{ color: "#8b8b98", maxWidth: 640, textAlign: "center", marginBottom: 18 }}>Chromium can decode MP4/H.264, WebM and HLS. MKV and HEVC need mpv.</Text>
                     <View style={{ flexDirection: "row", gap: 12 }}>
                         {onUseMpv ? (
-                            <Pressable onPress={onUseMpv} style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, backgroundColor: DESKTOP.accent }}>
+                            <Pressable accessibilityRole="button" onPress={onUseMpv} style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, backgroundColor: DESKTOP.accent }}>
                                 <Text style={{ color: "#fff", fontWeight: "700" }}>Try embedded mpv</Text>
                             </Pressable>
                         ) : null}
                         {desktop?.openExternalPlayer ? (
-                            <Pressable
+                            <Pressable accessibilityRole="button"
                                 onPress={() => void desktop.openExternalPlayer?.({ url })}
                                 style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}
                             >
@@ -313,7 +313,7 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
             {subtitleOpen && subtitleTracks.length > 0 ? (
                 <View style={{ position: "absolute", right: 18, bottom: 150, minWidth: 180, paddingVertical: 8, borderRadius: 10, backgroundColor: "rgba(20,20,24,0.96)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}>
                     {[{ index: -1, label: "Off" }, ...subtitleTracks].map(track => (
-                        <Pressable
+                        <Pressable accessibilityRole="button"
                             key={track.index}
                             onPress={() => {
                                 setSubtitleTrack(track.index)
@@ -335,7 +335,7 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
             {qualityOpen && hlsLevels.length > 1 ? (
                 <View style={{ position: "absolute", right: 18, bottom: 96, minWidth: 160, paddingVertical: 8, borderRadius: 10, backgroundColor: "rgba(20,20,24,0.96)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}>
                     {[{ index: -1, height: 0 }, ...hlsLevels].map(level => (
-                        <Pressable
+                        <Pressable accessibilityRole="button"
                             key={level.index}
                             onPress={() => {
                                 setHlsLevel(level.index)
@@ -361,30 +361,30 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
                     <View style={{ width: `${duration > 0 ? Math.min(100, (position / duration) * 100) : 0}%`, height: 8, borderRadius: 4, backgroundColor: DESKTOP.accent }} />
                 </View>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                    <Pressable onPress={toggle} style={controlButton}><Text style={{ color: "#fff", fontSize: 16 }}>{paused ? "▶" : "❚❚"}</Text></Pressable>
-                    <Pressable onPress={() => seekBy(-10)} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>-10s</Text></Pressable>
-                    <Pressable onPress={() => seekBy(10)} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>+10s</Text></Pressable>
+                    <Pressable accessibilityRole="button" onPress={toggle} style={controlButton}><Text style={{ color: "#fff", fontSize: 16 }}>{paused ? "▶" : "❚❚"}</Text></Pressable>
+                    <Pressable accessibilityRole="button" onPress={() => seekBy(-10)} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>-10s</Text></Pressable>
+                    <Pressable accessibilityRole="button" onPress={() => seekBy(10)} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>+10s</Text></Pressable>
                     <Text style={{ color: "#fff", fontVariant: ["tabular-nums"], fontSize: 12 }}>{formatTime(position)} / {formatTime(duration)}</Text>
                     <Text style={{ color: "#fff", flex: 1, fontSize: 12 }} numberOfLines={1}>{title}{episode ? ` · ${episode}` : ""}</Text>
                     {subtitleTracks.length > 0 ? (
-                        <Pressable onPress={() => setSubtitleOpen(current => !current)} style={controlButton}>
+                        <Pressable accessibilityRole="button" onPress={() => setSubtitleOpen(current => !current)} style={controlButton}>
                             <Text style={{ color: "#fff", fontSize: 12 }}>{subtitleTrack === -1 ? "CC off" : "CC on"}</Text>
                         </Pressable>
                     ) : null}
                     {hlsLevels.length > 1 ? (
-                        <Pressable
+                        <Pressable accessibilityRole="button"
                             onPress={() => setQualityOpen(current => !current)}
                             style={controlButton}
                         >
                             <Text style={{ color: "#fff", fontSize: 12 }}>{hlsLevel === -1 ? "Auto" : `${hlsLevels.find(level => level.index === hlsLevel)?.height ?? "?"}p`}</Text>
                         </Pressable>
                     ) : null}
-                    <Pressable onPress={cycleRate} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>{rate}x</Text></Pressable>
-                    <Pressable onPress={() => changeVolume(0.1)} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>Vol+</Text></Pressable>
-                    <Pressable onPress={() => changeVolume(-0.1)} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>Vol-</Text></Pressable>
-                    <Pressable onPress={toggleMute} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>{muted ? "Muted" : "Mute"}</Text></Pressable>
-                    <Pressable onPress={() => void desktop?.toggleFullscreen?.()} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>Fullscreen</Text></Pressable>
-                    {onClose ? <Pressable onPress={onClose} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>Close</Text></Pressable> : null}
+                    <Pressable accessibilityRole="button" onPress={cycleRate} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>{rate}x</Text></Pressable>
+                    <Pressable accessibilityRole="button" onPress={() => changeVolume(0.1)} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>Vol+</Text></Pressable>
+                    <Pressable accessibilityRole="button" onPress={() => changeVolume(-0.1)} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>Vol-</Text></Pressable>
+                    <Pressable accessibilityRole="button" onPress={toggleMute} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>{muted ? "Muted" : "Mute"}</Text></Pressable>
+                    <Pressable accessibilityRole="button" onPress={() => void desktop?.toggleFullscreen?.()} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>Fullscreen</Text></Pressable>
+                    {onClose ? <Pressable accessibilityRole="button" onPress={onClose} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>Close</Text></Pressable> : null}
                 </View>
             </View>
         </View>
