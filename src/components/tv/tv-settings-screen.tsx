@@ -401,6 +401,14 @@ export function TVSettingsScreen() {
                                     onPress={() => router.push("/video-test")}
                                     showChevron
                                 />
+                                <Divider />
+                                <SettingsRow
+                                    label="Playback Test (HLS)"
+                                    detail="Play an HLS stream (hls.js) with the built-in player"
+                                    icon="radio-outline"
+                                    onPress={() => router.push({ pathname: "/video-test", params: { url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8", title: "HLS playback test" } })}
+                                    showChevron
+                                />
                             </>
                         )}
                         {Updates.isEnabled && (

@@ -43,7 +43,7 @@ function formatTime(seconds: number): string {
 
 export function DesktopHtml5Player({ url, title, episode, onClose, onError, autoPlay = true, onUseMpv, mediaId, episodeNumber }: DesktopHtml5PlayerProps) {
     const videoRef = React.useRef<HTMLVideoElement | null>(null)
-    const hlsRef = React.useRef<{ destroy: () => void } | null>(null)
+    const hlsRef = React.useRef<{ destroy: () => void, currentLevel: number, levels: { height?: number, index: number }[] } | null>(null)
     const [position, setPosition] = React.useState(0)
     const [duration, setDuration] = React.useState(0)
     const [paused, setPaused] = React.useState(true)
@@ -53,6 +53,9 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
     const [rate, setRate] = React.useState(1)
     const [error, setError] = React.useState<string | null>(null)
     const [barWidth, setBarWidth] = React.useState(0)
+    const [hlsLevels, setHlsLevels] = React.useState<{ index: number, height: number }[]>([])
+    const [hlsLevel, setHlsLevel] = React.useState(-1)
+    const [qualityOpen, setQualityOpen] = React.useState(false)
     const desktop = typeof window !== "undefined" ? (window as any).seanimeDesktop as { toggleFullscreen?: () => Promise<unknown>; openExternalPlayer?: (payload: { url: string, headers?: string }) => Promise<unknown> } | undefined : undefined
 
     // Watch progress belongs to the server, not the player: report it the way Tenji does so Continue Watching and
@@ -115,10 +118,17 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
                     setError("HLS is not supported in this build")
                     return
                 }
-                const hls = new Hls({ enableWorker: true })
+                const hls = new Hls({ enableWorker: true }) as any
                 hlsRef.current = hls
                 hls.loadSource(url)
                 hls.attachMedia(video)
+                hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                    const levels = (hls.levels ?? [])
+                        .map((level: any, index: number) => ({ index, height: Number(level.height) || 0 }))
+                        .filter((level: { height: number }) => level.height > 0)
+                    setHlsLevels(levels)
+                    setHlsLevel(-1)
+                })
                 hls.on(Hls.Events.ERROR, (_event: unknown, data: any) => {
                     if (data?.fatal) {
                         const message = `HLS error: ${data.type} ${data.details}`
@@ -246,6 +256,23 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
                     </View>
                 </View>
             ) : null}
+            {qualityOpen && hlsLevels.length > 1 ? (
+                <View style={{ position: "absolute", right: 18, bottom: 96, minWidth: 160, paddingVertical: 8, borderRadius: 10, backgroundColor: "rgba(20,20,24,0.96)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}>
+                    {[{ index: -1, height: 0 }, ...hlsLevels].map(level => (
+                        <Pressable
+                            key={level.index}
+                            onPress={() => {
+                                setHlsLevel(level.index)
+                                setQualityOpen(false)
+                                if (hlsRef.current) hlsRef.current.currentLevel = level.index
+                            }}
+                            style={{ paddingHorizontal: 14, paddingVertical: 8, backgroundColor: hlsLevel === level.index ? "rgba(109,92,240,0.28)" : "transparent" }}
+                        >
+                            <Text style={{ color: "#fff", fontSize: 13 }}>{level.index === -1 ? "Auto" : `${level.height}p`}</Text>
+                        </Pressable>
+                    ))}
+                </View>
+            ) : null}
             <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: 18, backgroundColor: "rgba(0,0,0,0.55)" }}>
                 <View
                     onLayout={event => setBarWidth(event.nativeEvent.layout.width)}
@@ -263,6 +290,14 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
                     <Pressable onPress={() => seekBy(10)} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>+10s</Text></Pressable>
                     <Text style={{ color: "#fff", fontVariant: ["tabular-nums"], fontSize: 12 }}>{formatTime(position)} / {formatTime(duration)}</Text>
                     <Text style={{ color: "#fff", flex: 1, fontSize: 12 }} numberOfLines={1}>{title}{episode ? ` · ${episode}` : ""}</Text>
+                    {hlsLevels.length > 1 ? (
+                        <Pressable
+                            onPress={() => setQualityOpen(current => !current)}
+                            style={controlButton}
+                        >
+                            <Text style={{ color: "#fff", fontSize: 12 }}>{hlsLevel === -1 ? "Auto" : `${hlsLevels.find(level => level.index === hlsLevel)?.height ?? "?"}p`}</Text>
+                        </Pressable>
+                    ) : null}
                     <Pressable onPress={cycleRate} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>{rate}x</Text></Pressable>
                     <Pressable onPress={() => changeVolume(0.1)} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>Vol+</Text></Pressable>
                     <Pressable onPress={() => changeVolume(-0.1)} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>Vol-</Text></Pressable>
