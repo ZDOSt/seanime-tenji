@@ -25,6 +25,9 @@ export type DesktopHtml5PlayerProps = {
     media?: unknown
     /** Set when the embedded player could not start, so the user knows the engine changed. */
     fallbackNotice?: string | null
+    /** Optional next-episode action shown when playback finishes. */
+    onNextEpisode?: () => void
+    nextEpisodeLabel?: string
 }
 
 const controlButton = {
@@ -45,7 +48,7 @@ function formatTime(seconds: number): string {
         : `${minutes}:${String(secs).padStart(2, "0")}`
 }
 
-export function DesktopHtml5Player({ url, title, episode, onClose, onError, autoPlay = true, onUseMpv, mediaId, episodeNumber, media, fallbackNotice }: DesktopHtml5PlayerProps) {
+export function DesktopHtml5Player({ url, title, episode, onClose, onError, autoPlay = true, onUseMpv, mediaId, episodeNumber, media, fallbackNotice, onNextEpisode, nextEpisodeLabel }: DesktopHtml5PlayerProps) {
     const videoRef = React.useRef<HTMLVideoElement | null>(null)
     const hlsRef = React.useRef<{ destroy: () => void, currentLevel: number, levels: { height?: number, index: number }[] } | null>(null)
     const [position, setPosition] = React.useState(0)
@@ -56,6 +59,7 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
     const [volume, setVolume] = React.useState(1)
     const [rate, setRate] = React.useState(1)
     const [error, setError] = React.useState<string | null>(null)
+    const [ended, setEnded] = React.useState(false)
     const sourceMedia = React.useMemo(() => {
         if (!media) return undefined
         return media
@@ -109,7 +113,7 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
         const handlePause = () => { setPaused(true); reportProgress() }
         const handleWaiting = () => setBuffering(true)
         const handlePlaying = () => setBuffering(false)
-        const handleEnded = () => setPaused(true)
+        const handleEnded = () => { setPaused(true); setEnded(true) }
         const refreshTextTracks = () => {
             const media = videoRef.current
             if (!media) return
@@ -348,6 +352,37 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
             {buffering && !error ? (
                 <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
                     <ActivityIndicator color={DESKTOP.accent} />
+                </View>
+            ) : null}
+            {ended && !error ? (
+                <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.72)" }}>
+                    <Text style={{ color: "#fff", fontSize: 20, fontWeight: "800", marginBottom: 10 }}>Playback finished</Text>
+                    <Text style={{ color: "#bbb", marginBottom: 20 }}>{title}{episode ? ` · ${episode}` : ""}</Text>
+                    <View style={{ flexDirection: "row", gap: 12 }}>
+                        {onNextEpisode ? (
+                            <Pressable accessibilityRole="button" onPress={onNextEpisode} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: DESKTOP.accent }}>
+                                <Text style={{ color: "#fff", fontWeight: "700" }}>{nextEpisodeLabel ?? "Next episode"}</Text>
+                            </Pressable>
+                        ) : null}
+                        <Pressable
+                            accessibilityRole="button"
+                            onPress={() => {
+                                setEnded(false)
+                                const video = videoRef.current
+                                if (!video) return
+                                video.currentTime = 0
+                                void video.play()
+                            }}
+                            style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: onNextEpisode ? "rgba(255,255,255,0.12)" : DESKTOP.accent }}
+                        >
+                            <Text style={{ color: "#fff", fontWeight: "700" }}>Replay</Text>
+                        </Pressable>
+                        {onClose ? (
+                            <Pressable accessibilityRole="button" onPress={onClose} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
+                                <Text style={{ color: "#fff", fontWeight: "700" }}>Back to anime</Text>
+                            </Pressable>
+                        ) : null}
+                    </View>
                 </View>
             ) : null}
             {error ? (

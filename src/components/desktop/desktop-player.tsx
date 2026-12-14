@@ -173,6 +173,16 @@ export function DesktopPlayer() {
                 episodeNumber={source.episodeNumber}
                 media={source.media}
                 fallbackNotice={fallbackNotice}
+                onNextEpisode={nextIntent ? () => {
+                    setPlaybackIntent(createAnimeEntryPlaybackIntent({
+                        kind: nextIntent.kind,
+                        mediaId: nextIntent.mediaId,
+                        episodeNumber: nextIntent.episodeNumber,
+                    }))
+                    router.replace({ pathname: "/(app)/entry/anime/[id]", params: { id: String(nextIntent.mediaId), initialView: nextIntent.entryView } } as any)
+                } : undefined}
+                nextEpisodeLabel={nextEpisodeNumber ? `Next episode ${nextEpisodeNumber}` : undefined}
+                onClose={() => router.back()}
             />
         )
     }
