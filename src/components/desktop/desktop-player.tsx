@@ -1,47 +1,116 @@
 import { DesktopHtml5Player } from "@/components/desktop/desktop-html5-player"
 import { DesktopMpvPlayer } from "@/components/desktop/desktop-mpv-player"
+import { DESKTOP } from "@/components/desktop/desktop-theme"
 import { choosePlaybackEngine } from "@/lib/player/engine-choice"
 import { useActivePlaybackSource } from "@/lib/player/session"
+import { router } from "expo-router"
 import * as React from "react"
-import { ActivityIndicator, View } from "react-native"
+import { ActivityIndicator, Pressable, Text, View } from "react-native"
+
+type PlayerMode = "native" | "external-mpv" | "embedded-mpv"
 
 /**
- * Picks the playback engine the way a Windows app should: the Chromium media stack (Media Foundation / hardware
- * decode) whenever it can decode the stream, because it needs no GPU texture sharing; libmpv only for the containers
- * Chromium cannot read (MKV/HEVC) or when the stream needs custom headers the media element cannot send.
+ * Picks the playback engine the way a Windows app should:
+ * - MP4/WebM/HLS: the Chromium media stack in-window (no GPU texture sharing, cannot fail like an external renderer).
+ * - MKV/HEVC/header-gated streams: the bundled mpv.exe in its own window immediately. That is the path Tenji users get
+ *   from the external player, and on Windows it is the reliable one; the embedded libmpv stays available as an option
+ *   ("Try in-window player") for machines where it works.
  */
 export function DesktopPlayer() {
     const source = useActivePlaybackSource()
-    const [engine, setEngine] = React.useState<"native" | "mpv">("native")
-
-    const nativeCapable = React.useMemo(
-        () => (source ? choosePlaybackEngine({ url: source.url, mimeType: source.mimeType, headers: source.headers }) === "native" : false),
+    const engine = React.useMemo(
+        () => (source ? choosePlaybackEngine({ url: source.url, mimeType: source.mimeType, headers: source.headers }) : "native"),
         [source?.url, source?.mimeType, source?.headers],
     )
+    const [mode, setMode] = React.useState<PlayerMode>("native")
+    const [externalState, setExternalState] = React.useState<"idle" | "launching" | "started" | "failed">("idle")
+    const [externalError, setExternalError] = React.useState<string | null>(null)
+    const launchedForSource = React.useRef<string | null>(null)
+
+    const headers = React.useMemo(() => {
+        if (!source?.headers || Object.keys(source.headers).length === 0) return undefined
+        return Object.entries(source.headers).map(([key, value]) => `${key}: ${value}`).join(",")
+    }, [source?.headers])
+
+    const openExternal = React.useCallback(async () => {
+        if (!source?.url) return
+        const desktop = (window as any).seanimeDesktop as { openExternalPlayer?: (payload: { url: string, headers?: string }) => Promise<{ ok?: boolean, error?: string }> } | undefined
+        if (!desktop?.openExternalPlayer) {
+            setExternalState("failed")
+            setExternalError("The desktop shell is not available")
+            return
+        }
+        setExternalState("launching")
+        setExternalError(null)
+        const result = await desktop.openExternalPlayer({ url: source.url, headers })
+        if (result?.ok) setExternalState("started")
+        else {
+            setExternalState("failed")
+            setExternalError(result?.error ?? "mpv could not be started")
+        }
+    }, [source?.url, headers])
 
     React.useEffect(() => {
-        setEngine(nativeCapable ? "native" : "mpv")
-    }, [source?.id, nativeCapable])
+        setMode(engine === "mpv" ? "external-mpv" : "native")
+        setExternalState("idle")
+        setExternalError(null)
+        launchedForSource.current = null
+    }, [source?.id, engine])
+
+    React.useEffect(() => {
+        if (mode !== "external-mpv" || !source?.url) return
+        if (launchedForSource.current === source.id) return
+        launchedForSource.current = source.id
+        void openExternal()
+    }, [mode, source?.id, source?.url, openExternal])
 
     if (!source) {
         return (
             <View style={{ flex: 1, backgroundColor: "#000", alignItems: "center", justifyContent: "center" }}>
-                <ActivityIndicator color="#6d5cf0" />
+                <ActivityIndicator color={DESKTOP.accent} />
             </View>
         )
     }
 
-    if (engine === "native") {
+    if (mode === "native") {
         return (
             <DesktopHtml5Player
                 url={source.url}
                 title={source.media ? (source.media.title?.userPreferred || source.media.title?.romaji || "") : ""}
                 episode={source.episodeNumber ? `Episode ${source.episodeNumber}` : undefined}
-                onUseMpv={() => setEngine("mpv")}
+                onUseMpv={() => setMode("embedded-mpv")}
                 mediaId={source.mediaId}
                 episodeNumber={source.episodeNumber}
             />
         )
     }
-    return <DesktopMpvPlayer />
+
+    if (mode === "embedded-mpv") {
+        return <DesktopMpvPlayer />
+    }
+
+    return (
+        <View style={{ flex: 1, backgroundColor: "#050506", alignItems: "center", justifyContent: "center", padding: 32, gap: 14 }}>
+            <Text style={{ color: DESKTOP.text, fontSize: 26, fontWeight: "800", textAlign: "center" }}>
+                {externalState === "failed" ? "mpv could not be started" : "Playing in mpv"}
+            </Text>
+            <Text style={{ color: DESKTOP.textMuted, textAlign: "center", maxWidth: 620 }}>
+                {externalState === "failed"
+                    ? externalError ?? "The bundled player did not start. Check the logs or try the in-window player."
+                    : "This format (MKV/HEVC or a stream needing custom headers) plays in the bundled mpv window. Close it to come back to the app."}
+            </Text>
+            {externalState === "launching" ? <ActivityIndicator color={DESKTOP.accent} /> : null}
+            <View style={{ flexDirection: "row", gap: 12, marginTop: 8 }}>
+                <Pressable accessibilityRole="button" onPress={() => void openExternal()} style={{ paddingHorizontal: 18, paddingVertical: 11, borderRadius: 8, backgroundColor: DESKTOP.accent }}>
+                    <Text style={{ color: "#fff", fontWeight: "700" }}>{externalState === "failed" ? "Try again" : "Open mpv again"}</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" onPress={() => setMode("embedded-mpv")} style={{ paddingHorizontal: 18, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
+                    <Text style={{ color: "#fff", fontWeight: "700" }}>Try in-window player</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" onPress={() => router.back()} style={{ paddingHorizontal: 18, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
+                    <Text style={{ color: "#fff", fontWeight: "700" }}>Close</Text>
+                </Pressable>
+            </View>
+        </View>
+    )
 }
