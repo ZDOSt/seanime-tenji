@@ -15,7 +15,7 @@ import { router } from "expo-router"
 import * as React from "react"
 import { Image } from "expo-image"
 import { LinearGradient } from "expo-linear-gradient"
-import { ActivityIndicator, Text, View } from "react-native"
+import { ActivityIndicator, Pressable, Text, View } from "react-native"
 
 /**
  * Desktop home: the TV home's shape (hero, Continue watching, library shelves) rebuilt with desktop primitives so
@@ -25,7 +25,19 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
     const { isLoading, continueWatchingList, libraryCollectionList } = useAnimeLibraryCollection()
     console.info("[desk] render", { isLoading, continueWatching: continueWatchingList.length, shelves: libraryCollectionList.length })
 
-    const heroItem = continueWatchingList[0]
+    // The TV home rotates its hero through what you are watching. Do the same on desktop, but slowly and only over a
+    // handful of items, and let the dots jump straight to one.
+    const heroItems = React.useMemo(() => continueWatchingList.slice(0, 5), [continueWatchingList])
+    const [heroIndex, setHeroIndex] = React.useState(0)
+    const heroCount = heroItems.length
+
+    React.useEffect(() => {
+        if (heroCount <= 1) return
+        const timer = setTimeout(() => setHeroIndex(current => (current + 1) % heroCount), 9000)
+        return () => clearTimeout(timer)
+    }, [heroIndex, heroCount])
+
+    const heroItem = heroItems[Math.min(heroIndex, Math.max(0, heroCount - 1))]
 
     const shelves = React.useMemo(() => {
         return libraryCollectionList
@@ -98,6 +110,19 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
                                     ? ` · ${heroItem.episode.displayTitle}`
                                     : ""}
                             </Text>
+                            {heroCount > 1 ? (
+                                <View style={{ flexDirection: "row", gap: 6, marginTop: 12 }}>
+                                    {heroItems.map((item, index) => (
+                                        <Pressable
+                                            key={`${item.episode.baseAnime?.id ?? index}`}
+                                            onPress={() => setHeroIndex(index)}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`Show ${mediaTitle(item.episode.baseAnime)}`}
+                                            style={{ width: index === heroIndex ? 22 : 8, height: 6, borderRadius: 3, backgroundColor: index === heroIndex ? DESKTOP.accent : "rgba(255,255,255,0.28)" }}
+                                        />
+                                    ))}
+                                </View>
+                            ) : null}
                             <Text
                                 onPress={() => openEntry(heroItem.episode.baseAnime?.id)}
                                 style={{
