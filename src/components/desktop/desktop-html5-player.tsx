@@ -22,6 +22,8 @@ export type DesktopHtml5PlayerProps = {
     mediaId?: number
     episodeNumber?: number
     media?: unknown
+    /** Set when the embedded player could not start, so the user knows the engine changed. */
+    fallbackNotice?: string | null
 }
 
 const controlButton = {
@@ -42,7 +44,7 @@ function formatTime(seconds: number): string {
         : `${minutes}:${String(secs).padStart(2, "0")}`
 }
 
-export function DesktopHtml5Player({ url, title, episode, onClose, onError, autoPlay = true, onUseMpv, mediaId, episodeNumber, media }: DesktopHtml5PlayerProps) {
+export function DesktopHtml5Player({ url, title, episode, onClose, onError, autoPlay = true, onUseMpv, mediaId, episodeNumber, media, fallbackNotice }: DesktopHtml5PlayerProps) {
     const videoRef = React.useRef<HTMLVideoElement | null>(null)
     const hlsRef = React.useRef<{ destroy: () => void, currentLevel: number, levels: { height?: number, index: number }[] } | null>(null)
     const [position, setPosition] = React.useState(0)
@@ -299,6 +301,21 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
                 autoPlay,
                 style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", backgroundColor: "#000" },
             })}
+            {fallbackNotice ? (
+                <View style={{ position: "absolute", top: 14, left: 14, right: 14, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, backgroundColor: "rgba(20,20,24,0.92)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}>
+                    <Text style={{ color: DESKTOP.text, fontSize: 12, flex: 1 }} numberOfLines={2}>{fallbackNotice}</Text>
+                    {onUseMpv ? (
+                        <Pressable accessibilityRole="button" onPress={onUseMpv} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6, backgroundColor: DESKTOP.accent }}>
+                            <Text style={{ color: "#fff", fontSize: 12, fontWeight: "700" }}>Retry embedded</Text>
+                        </Pressable>
+                    ) : null}
+                    {desktop?.openExternalPlayer ? (
+                        <Pressable accessibilityRole="button" onPress={() => void desktop.openExternalPlayer?.({ url })} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6, backgroundColor: "rgba(255,255,255,0.12)" }}>
+                            <Text style={{ color: "#fff", fontSize: 12, fontWeight: "700" }}>External</Text>
+                        </Pressable>
+                    ) : null}
+                </View>
+            ) : null}
             {buffering && !error ? (
                 <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
                     <ActivityIndicator color={DESKTOP.accent} />

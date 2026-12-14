@@ -29,9 +29,18 @@ export function DesktopMpvPlayer({ onFatal, onRequestExternal }: { onFatal?: (me
         destroyOnUnmount: true,
         mpv: {
             options: {
-                "keep-open": "no",
+                // Same baseline Denshi's reference player uses for this engine.
+                "keep-open": "yes",
                 "hwdec": "auto-safe",
             },
+            observe: [
+                "chapter-list",
+                "hwdec-current",
+                "video-bitrate",
+                "audio-bitrate",
+                "estimated-vf-fps",
+                "display-fps",
+            ],
         },
     })
     const [position, setPosition] = React.useState(0)

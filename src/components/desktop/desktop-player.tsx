@@ -35,6 +35,7 @@ export function DesktopPlayer() {
         [],
     )
     const [mode, setMode] = React.useState<PlayerMode>(preferredMode)
+    const [fallbackNotice, setFallbackNotice] = React.useState<string | null>(null)
     const autoLaunchExternal = React.useRef(preferredMode === "external")
     const [externalState, setExternalState] = React.useState<"idle" | "launching" | "started" | "failed">("idle")
     const [externalEnded, setExternalEnded] = React.useState(false)
@@ -125,7 +126,12 @@ export function DesktopPlayer() {
         // allows it; otherwise fall to the external offer rather than a dead end.
         setExternalError(message)
         autoLaunchExternal.current = false
-        setMode(nativeCapable ? "native" : "external-failed")
+        if (nativeCapable) {
+            setFallbackNotice(`The embedded player could not start (${message}). Using the in-app native player instead.`)
+            setMode("native")
+        } else {
+            setMode("external-failed")
+        }
     }, [nativeCapable])
 
     React.useEffect(() => {
@@ -166,6 +172,7 @@ export function DesktopPlayer() {
                 mediaId={source.mediaId}
                 episodeNumber={source.episodeNumber}
                 media={source.media}
+                fallbackNotice={fallbackNotice}
             />
         )
     }
