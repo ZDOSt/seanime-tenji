@@ -408,6 +408,14 @@ export function TVSettingsScreen() {
                                 />
                                 <Divider />
                                 <SettingsRow
+                                    label="Playback Diagnostics"
+                                    detail="GPU, mpv and log information for this machine"
+                                    icon="pulse-outline"
+                                    onPress={() => router.push("/diagnostics")}
+                                    showChevron
+                                />
+                                <Divider />
+                                <SettingsRow
                                     label="Playback Test"
                                     detail="Play a short H.264 sample with the built-in player"
                                     icon="play-circle-outline"
