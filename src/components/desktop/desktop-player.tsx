@@ -3,6 +3,7 @@ import { DesktopMpvPlayer } from "@/components/desktop/desktop-mpv-player"
 import { DESKTOP } from "@/components/desktop/desktop-theme"
 import { useGetContinuityWatchHistoryItem, useUpdateContinuityWatchHistoryItem } from "@/api/hooks/continuity.hooks"
 import { choosePlaybackEngine } from "@/lib/player/engine-choice"
+import { getPlayerPreferences } from "@/lib/player/player-preferences"
 import { nextEpisodeIntent, nextEpisodeNumberAfter } from "@/lib/player/next-episode-intent"
 import { isReportableProgress, shouldReportProgress } from "@/lib/player/progress-reporter"
 import { useActivePlaybackSource } from "@/lib/player/session"
@@ -12,7 +13,7 @@ import { useSetAtom } from "jotai"
 import * as React from "react"
 import { ActivityIndicator, Pressable, Text, View } from "react-native"
 
-type PlayerMode = "native" | "external-mpv" | "embedded-mpv"
+type PlayerMode = "native" | "external" | "embedded" | "external-failed"
 
 /**
  * Picks the playback engine the way a Windows app should:
@@ -23,11 +24,18 @@ type PlayerMode = "native" | "external-mpv" | "embedded-mpv"
  */
 export function DesktopPlayer() {
     const source = useActivePlaybackSource()
-    const engine = React.useMemo(
-        () => (source ? choosePlaybackEngine({ url: source.url, mimeType: source.mimeType, headers: source.headers }) : "native"),
+    const nativeCapable = React.useMemo(
+        () => (source ? choosePlaybackEngine({ url: source.url, mimeType: source.mimeType, headers: source.headers }) === "native" : false),
         [source?.url, source?.mimeType, source?.headers],
     )
-    const [mode, setMode] = React.useState<PlayerMode>("native")
+    // Tenji plays inside the app with the embedded mpv player; that is the default here too. The external player is
+    // opt-in (preference or an explicit button), never the automatic choice.
+    const preferredMode = React.useMemo<PlayerMode>(
+        () => (getPlayerPreferences().desktopPlayerMode === "external" ? "external" : "embedded"),
+        [],
+    )
+    const [mode, setMode] = React.useState<PlayerMode>(preferredMode)
+    const autoLaunchExternal = React.useRef(preferredMode === "external")
     const [externalState, setExternalState] = React.useState<"idle" | "launching" | "started" | "failed">("idle")
     const [externalEnded, setExternalEnded] = React.useState(false)
     const [externalError, setExternalError] = React.useState<string | null>(null)
@@ -47,7 +55,7 @@ export function DesktopPlayer() {
     }, [watchHistory?.item, source?.episodeNumber])
 
     React.useEffect(() => {
-        if (mode !== "external-mpv") return
+        if (mode !== "external") return
         const desktop = (window as any).seanimeDesktop as { onExternalMpv?: (cb: (event: { name: string, value: unknown }) => void) => () => void } | undefined
         if (!desktop?.onExternalMpv) return
         return desktop.onExternalMpv(event => {
@@ -104,14 +112,25 @@ export function DesktopPlayer() {
     }, [source?.url, headers, resumeAt])
 
     React.useEffect(() => {
-        setMode(engine === "mpv" ? "external-mpv" : "native")
+        setMode(preferredMode)
+        autoLaunchExternal.current = preferredMode === "external"
         setExternalState("idle")
         setExternalError(null)
+        setExternalEnded(false)
         launchedForSource.current = null
-    }, [source?.id, engine])
+    }, [source?.id, preferredMode])
+
+    const handleEmbeddedFatal = React.useCallback((message: string) => {
+        // The in-app player could not create its surface on this machine. Prefer another in-app engine when the stream
+        // allows it; otherwise fall to the external offer rather than a dead end.
+        setExternalError(message)
+        autoLaunchExternal.current = false
+        setMode(nativeCapable ? "native" : "external-failed")
+    }, [nativeCapable])
 
     React.useEffect(() => {
-        if (mode !== "external-mpv" || !source?.url) return
+        if (mode !== "external" || !source?.url) return
+        if (!autoLaunchExternal.current) return
         if (launchedForSource.current === source.id) return
         launchedForSource.current = source.id
         void openExternal()
@@ -125,13 +144,25 @@ export function DesktopPlayer() {
         )
     }
 
+    if (mode === "embedded") {
+        return (
+            <DesktopMpvPlayer
+                onFatal={handleEmbeddedFatal}
+                onRequestExternal={() => {
+                    autoLaunchExternal.current = true
+                    setMode("external")
+                }}
+            />
+        )
+    }
+
     if (mode === "native") {
         return (
             <DesktopHtml5Player
                 url={source.url}
                 title={source.media ? (source.media.title?.userPreferred || source.media.title?.romaji || "") : ""}
                 episode={source.episodeNumber ? `Episode ${source.episodeNumber}` : undefined}
-                onUseMpv={() => setMode("embedded-mpv")}
+                onUseMpv={() => setMode("embedded")}
                 mediaId={source.mediaId}
                 episodeNumber={source.episodeNumber}
                 media={source.media}
@@ -139,19 +170,19 @@ export function DesktopPlayer() {
         )
     }
 
-    if (mode === "embedded-mpv") {
-        return <DesktopMpvPlayer />
-    }
+
 
     return (
         <View style={{ flex: 1, backgroundColor: "#050506", alignItems: "center", justifyContent: "center", padding: 32, gap: 14 }}>
             <Text style={{ color: DESKTOP.text, fontSize: 26, fontWeight: "800", textAlign: "center" }}>
-                {externalState === "failed" ? "mpv could not be started" : "Playing in mpv"}
+                {mode === "external-failed" ? "In-app playback failed" : externalState === "failed" ? "mpv could not be started" : "Playing in mpv"}
             </Text>
             <Text style={{ color: DESKTOP.textMuted, textAlign: "center", maxWidth: 620 }}>
-                {externalState === "failed"
-                    ? externalError ?? "The bundled player did not start. Check the logs or try the in-window player."
-                    : "This format (MKV/HEVC or a stream needing custom headers) plays in the bundled mpv window. Close it to come back to the app."}
+                {mode === "external-failed"
+                    ? `${externalError ?? "The embedded player did not start"} — you can play this stream in the external player instead.`
+                    : externalState === "failed"
+                        ? externalError ?? "The bundled player did not start. Check the logs or try the in-window player."
+                        : "Playing in the external mpv window. Close it to come back to the app."}
             </Text>
             {externalState === "launching" ? <ActivityIndicator color={DESKTOP.accent} /> : null}
             {externalEnded ? (
@@ -184,10 +215,10 @@ export function DesktopPlayer() {
             ) : null}
             <View style={{ flexDirection: "row", gap: 12, marginTop: 8 }}>
                 <Pressable accessibilityRole="button" onPress={() => void openExternal()} style={{ paddingHorizontal: 18, paddingVertical: 11, borderRadius: 8, backgroundColor: DESKTOP.accent }}>
-                    <Text style={{ color: "#fff", fontWeight: "700" }}>{externalState === "failed" ? "Try again" : "Open mpv again"}</Text>
+                    <Text style={{ color: "#fff", fontWeight: "700" }}>{externalState === "failed" || mode === "external-failed" ? "Play in external mpv" : "Open mpv again"}</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" onPress={() => setMode("embedded-mpv")} style={{ paddingHorizontal: 18, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
-                    <Text style={{ color: "#fff", fontWeight: "700" }}>Try in-window player</Text>
+                <Pressable accessibilityRole="button" onPress={() => setMode("embedded")} style={{ paddingHorizontal: 18, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
+                    <Text style={{ color: "#fff", fontWeight: "700" }}>Retry in-app player</Text>
                 </Pressable>
                 <Pressable
                     accessibilityRole="button"

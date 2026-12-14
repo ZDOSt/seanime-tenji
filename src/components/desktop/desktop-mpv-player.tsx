@@ -23,7 +23,7 @@ const controlButtonStyle = {
     backgroundColor: "rgba(255,255,255,0.12)",
 } as const
 
-export function DesktopMpvPlayer() {
+export function DesktopMpvPlayer({ onFatal, onRequestExternal }: { onFatal?: (message: string) => void, onRequestExternal?: () => void } = {}) {
     const source = useActivePlaybackSource()
     const player = useMpvPrismPlayer({
         destroyOnUnmount: true,
@@ -39,6 +39,14 @@ export function DesktopMpvPlayer() {
     const [paused, setPaused] = React.useState(true)
     const [error, setError] = React.useState<string | null>(null)
     const [timedOut, setTimedOut] = React.useState(false)
+    const fatalReported = React.useRef(false)
+    React.useEffect(() => {
+        if (fatalReported.current) return
+        if (!error && !timedOut) return
+        fatalReported.current = true
+        onFatal?.(error ?? "mpv did not start")
+    }, [error, timedOut, onFatal])
+
     const desktop = typeof window !== "undefined" ? (window as any).seanimeDesktop as { openLogs?: () => Promise<unknown>; toggleFullscreen?: () => Promise<unknown>; setKeepAwake?: (keepAwake: boolean) => Promise<unknown>; openExternalPlayer?: (payload: { url: string, headers?: string }) => Promise<unknown> } | undefined : undefined
 
     // Surface every renderer failure in the shell log and show the real mpv-prism error instead of a generic one.

@@ -59,6 +59,11 @@ export type PlayerPreferences = {
     androidVideoOutput: MpvVideoOutput
     /** Whether to show live playback diagnostics over the video. */
     showStats: boolean
+    /**
+     * Desktop build only: play in the app with the embedded mpv player (Tenji's behaviour) or hand streams to an
+     * external player by default. The in-app player is the default; external playback is opt-in.
+     */
+    desktopPlayerMode: "embedded" | "external"
 }
 
 const DEFAULTS: PlayerPreferences = {
@@ -84,6 +89,7 @@ const DEFAULTS: PlayerPreferences = {
     externalPlayerTemplate: null,
     androidVideoOutput: Platform.isTV ? "gpu" : "gpu-next",
     showStats: false,
+    desktopPlayerMode: "embedded",
 }
 
 const STORAGE_KEY = "player-prefs"

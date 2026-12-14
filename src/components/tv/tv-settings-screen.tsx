@@ -4,12 +4,12 @@ import { TVConfirmDrawer } from "@/components/tv/tv-confirm-drawer"
 import { usePreferredFocus, useTVFocus } from "@/components/tv/tv-focus"
 import { TV, tvSize } from "@/components/tv/tv-scale"
 import { isDesktopWeb } from "@/lib/desktop-platform"
+import { getPlayerPreferences, setPlayerPreferences } from "@/lib/player/player-preferences"
 import { useServerConnectionState } from "@/lib/offline"
 import { checkForAppReleaseUpdateManually } from "@/lib/app-release-updates"
 import { checkForOtaUpdateManually, getOtaVersionInfo } from "@/lib/ota/updates"
 import * as Updates from "expo-updates"
 import { getPlatformExternalPlayers, openExternalPlayerURL } from "@/lib/player/external-players"
-import { getPlayerPreferences } from "@/lib/player/player-preferences"
 import { toast } from "@/lib/utils/toast"
 import Ionicons from "@expo/vector-icons/Ionicons"
 import { Image } from "expo-image"
@@ -188,6 +188,7 @@ function Divider() {
 }
 
 export function TVSettingsScreen() {
+    const [desktopPlayerMode, setDesktopPlayerMode] = React.useState(getPlayerPreferences().desktopPlayerMode)
     const serverUrl = useServerUrl()
     const viewer = useCurrentUser()?.viewer
     const connection = useServerConnectionState()
@@ -393,6 +394,18 @@ export function TVSettingsScreen() {
                         />
                         {isDesktopWeb && (
                             <>
+                                <Divider />
+                                <SettingsRow
+                                    label="Playback Engine"
+                                    detail={desktopPlayerMode === "external" ? "External player by default" : "In-app embedded mpv (default)"}
+                                    icon="play-circle-outline"
+                                    onPress={() => {
+                                        const next = desktopPlayerMode === "external" ? "embedded" : "external"
+                                        setPlayerPreferences({ desktopPlayerMode: next })
+                                        setDesktopPlayerMode(next)
+                                    }}
+                                    showChevron
+                                />
                                 <Divider />
                                 <SettingsRow
                                     label="Playback Test"
