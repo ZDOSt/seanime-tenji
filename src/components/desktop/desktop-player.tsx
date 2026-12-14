@@ -1,7 +1,9 @@
 import { DesktopHtml5Player } from "@/components/desktop/desktop-html5-player"
 import { DesktopMpvPlayer } from "@/components/desktop/desktop-mpv-player"
 import { DESKTOP } from "@/components/desktop/desktop-theme"
+import { useGetContinuityWatchHistoryItem, useUpdateContinuityWatchHistoryItem } from "@/api/hooks/continuity.hooks"
 import { choosePlaybackEngine } from "@/lib/player/engine-choice"
+import { isReportableProgress, shouldReportProgress } from "@/lib/player/progress-reporter"
 import { useActivePlaybackSource } from "@/lib/player/session"
 import { router } from "expo-router"
 import * as React from "react"
@@ -26,6 +28,39 @@ export function DesktopPlayer() {
     const [externalState, setExternalState] = React.useState<"idle" | "launching" | "started" | "failed">("idle")
     const [externalError, setExternalError] = React.useState<string | null>(null)
     const launchedForSource = React.useRef<string | null>(null)
+    const { data: watchHistory } = useGetContinuityWatchHistoryItem(source?.mediaId)
+    const { mutate: updateWatchHistory } = useUpdateContinuityWatchHistoryItem({ muteError: true })
+    const externalProgress = React.useRef({ position: 0, duration: 0, lastReport: 0 })
+
+    // Resume in the external player from the position the server already knows for this episode.
+    const resumeAt = React.useMemo(() => {
+        const item = watchHistory?.item
+        if (!item || !source) return 0
+        if (item.episodeNumber !== source.episodeNumber) return 0
+        if (!item.currentTime || !item.duration) return 0
+        if (item.currentTime / item.duration > 0.9) return 0
+        return item.currentTime
+    }, [watchHistory?.item, source?.episodeNumber])
+
+    React.useEffect(() => {
+        if (mode !== "external-mpv") return
+        const desktop = (window as any).seanimeDesktop as { onExternalMpv?: (cb: (event: { name: string, value: unknown }) => void) => () => void } | undefined
+        if (!desktop?.onExternalMpv) return
+        return desktop.onExternalMpv(event => {
+            if (event.name === "time-pos" && typeof event.value === "number") {
+                externalProgress.current.position = event.value
+            } else if (event.name === "duration" && typeof event.value === "number") {
+                externalProgress.current.duration = event.value
+            }
+            const { position, duration } = externalProgress.current
+            if (!isReportableProgress(source?.mediaId, source?.episodeNumber, position, duration)) return
+            if (!shouldReportProgress(externalProgress.current.lastReport, Date.now())) return
+            externalProgress.current.lastReport = Date.now()
+            updateWatchHistory({
+                options: { mediaId: Number(source?.mediaId), episodeNumber: Number(source?.episodeNumber), currentTime: position, duration, kind: "external_player" },
+            })
+        })
+    }, [mode, source?.mediaId, source?.episodeNumber, updateWatchHistory])
 
     const headers = React.useMemo(() => {
         if (!source?.headers || Object.keys(source.headers).length === 0) return undefined
@@ -34,7 +69,7 @@ export function DesktopPlayer() {
 
     const openExternal = React.useCallback(async () => {
         if (!source?.url) return
-        const desktop = (window as any).seanimeDesktop as { openExternalPlayer?: (payload: { url: string, headers?: string }) => Promise<{ ok?: boolean, error?: string }> } | undefined
+        const desktop = (window as any).seanimeDesktop as { openExternalPlayer?: (payload: { url: string, headers?: string, startAt?: number }) => Promise<{ ok?: boolean, error?: string }> } | undefined
         if (!desktop?.openExternalPlayer) {
             setExternalState("failed")
             setExternalError("The desktop shell is not available")
@@ -42,13 +77,13 @@ export function DesktopPlayer() {
         }
         setExternalState("launching")
         setExternalError(null)
-        const result = await desktop.openExternalPlayer({ url: source.url, headers })
+        const result = await desktop.openExternalPlayer({ url: source.url, headers, startAt: resumeAt })
         if (result?.ok) setExternalState("started")
         else {
             setExternalState("failed")
             setExternalError(result?.error ?? "mpv could not be started")
         }
-    }, [source?.url, headers])
+    }, [source?.url, headers, resumeAt])
 
     React.useEffect(() => {
         setMode(engine === "mpv" ? "external-mpv" : "native")
@@ -107,7 +142,14 @@ export function DesktopPlayer() {
                 <Pressable accessibilityRole="button" onPress={() => setMode("embedded-mpv")} style={{ paddingHorizontal: 18, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
                     <Text style={{ color: "#fff", fontWeight: "700" }}>Try in-window player</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" onPress={() => router.back()} style={{ paddingHorizontal: 18, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
+                <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                        void (window as any).seanimeDesktop?.closeExternalPlayer?.()
+                        router.back()
+                    }}
+                    style={{ paddingHorizontal: 18, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}
+                >
                     <Text style={{ color: "#fff", fontWeight: "700" }}>Close</Text>
                 </Pressable>
             </View>
