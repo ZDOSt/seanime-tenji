@@ -1,4 +1,4 @@
-import { useHandleContinuityWithMediaPlayer, useHandleCurrentMediaContinuity } from "@/api/hooks/continuity.hooks"
+import { useHandleCurrentMediaContinuity, useUpdateContinuityWatchHistoryItem } from "@/api/hooks/continuity.hooks"
 import { DESKTOP } from "@/components/desktop/desktop-theme"
 import { isReportableProgress, shouldReportProgress } from "@/lib/player/progress-reporter"
 import * as React from "react"
@@ -21,6 +21,7 @@ export type DesktopHtml5PlayerProps = {
     onUseMpv?: () => void
     mediaId?: number
     episodeNumber?: number
+    media?: unknown
 }
 
 const controlButton = {
@@ -41,7 +42,7 @@ function formatTime(seconds: number): string {
         : `${minutes}:${String(secs).padStart(2, "0")}`
 }
 
-export function DesktopHtml5Player({ url, title, episode, onClose, onError, autoPlay = true, onUseMpv, mediaId, episodeNumber }: DesktopHtml5PlayerProps) {
+export function DesktopHtml5Player({ url, title, episode, onClose, onError, autoPlay = true, onUseMpv, mediaId, episodeNumber, media }: DesktopHtml5PlayerProps) {
     const videoRef = React.useRef<HTMLVideoElement | null>(null)
     const hlsRef = React.useRef<{ destroy: () => void, currentLevel: number, levels: { height?: number, index: number }[] } | null>(null)
     const [position, setPosition] = React.useState(0)
@@ -52,6 +53,10 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
     const [volume, setVolume] = React.useState(1)
     const [rate, setRate] = React.useState(1)
     const [error, setError] = React.useState<string | null>(null)
+    const sourceMedia = React.useMemo(() => {
+        if (!media) return undefined
+        return media
+    }, [media])
     const [barWidth, setBarWidth] = React.useState(0)
     const [hlsLevels, setHlsLevels] = React.useState<{ index: number, height: number }[]>([])
     const [hlsLevel, setHlsLevel] = React.useState(-1)
@@ -63,7 +68,7 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
 
     // Watch progress belongs to the server, not the player: report it the way Tenji does so Continue Watching and
     // AniList progress move when the desktop app is used.
-    const { handleUpdateWatchHistory } = useHandleContinuityWithMediaPlayer(videoRef as unknown as React.RefObject<HTMLVideoElement>, episodeNumber, mediaId)
+    const { mutate: updateContinuity } = useUpdateContinuityWatchHistoryItem({ muteError: true })
     const { getEpisodeContinuitySeekTo } = useHandleCurrentMediaContinuity(mediaId)
     const lastReportRef = React.useRef(0)
     const reportProgress = React.useCallback(() => {
@@ -73,8 +78,19 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
         if (!isReportableProgress(mediaId, episodeNumber, video.currentTime, video.duration)) return
         if (!shouldReportProgress(lastReportRef.current, now)) return
         lastReportRef.current = now
-        handleUpdateWatchHistory()
-    }, [handleUpdateWatchHistory, mediaId, episodeNumber])
+        // `show` carries the anime snapshot so the server's Continue Watching row can render a show that is not in the
+        // AniList lists yet (same payload Tenji's native player sends through this endpoint).
+        updateContinuity({
+            options: {
+                mediaId: Number(mediaId),
+                episodeNumber: Number(episodeNumber),
+                currentTime: video.currentTime,
+                duration: video.duration,
+                kind: "onlinestream",
+                ...({ show: JSON.stringify(sourceMedia) } as any),
+            } as any,
+        })
+    }, [updateContinuity, mediaId, episodeNumber, sourceMedia])
 
     React.useEffect(() => {
         const video = videoRef.current

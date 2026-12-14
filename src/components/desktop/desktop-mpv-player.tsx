@@ -87,7 +87,7 @@ export function DesktopMpvPlayer() {
         const now = Date.now()
         if (isReportableProgress(mediaId, episodeNumber, next, duration) && shouldReportProgress(lastProgressReport.current, now)) {
             lastProgressReport.current = now
-            updateWatchHistory({ options: { mediaId: Number(mediaId), episodeNumber: Number(episodeNumber), currentTime: next, duration, kind: "mediastream" } })
+            updateWatchHistory({ options: { mediaId: Number(mediaId), episodeNumber: Number(episodeNumber), currentTime: next, duration, kind: "mediastream", ...({ show: source?.media ? JSON.stringify(source.media) : undefined } as any) } as any })
         }
     })
     useMpvPrismEvent(player, "duration", event => setDuration(event.duration ?? 0))

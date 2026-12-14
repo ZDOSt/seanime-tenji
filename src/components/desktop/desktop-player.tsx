@@ -3,9 +3,12 @@ import { DesktopMpvPlayer } from "@/components/desktop/desktop-mpv-player"
 import { DESKTOP } from "@/components/desktop/desktop-theme"
 import { useGetContinuityWatchHistoryItem, useUpdateContinuityWatchHistoryItem } from "@/api/hooks/continuity.hooks"
 import { choosePlaybackEngine } from "@/lib/player/engine-choice"
+import { nextEpisodeIntent, nextEpisodeNumberAfter } from "@/lib/player/next-episode-intent"
 import { isReportableProgress, shouldReportProgress } from "@/lib/player/progress-reporter"
 import { useActivePlaybackSource } from "@/lib/player/session"
+import { animeEntryPlaybackIntentAtom, createAnimeEntryPlaybackIntent } from "@/atoms/anime-entry.atoms"
 import { router } from "expo-router"
+import { useSetAtom } from "jotai"
 import * as React from "react"
 import { ActivityIndicator, Pressable, Text, View } from "react-native"
 
@@ -26,6 +29,7 @@ export function DesktopPlayer() {
     )
     const [mode, setMode] = React.useState<PlayerMode>("native")
     const [externalState, setExternalState] = React.useState<"idle" | "launching" | "started" | "failed">("idle")
+    const [externalEnded, setExternalEnded] = React.useState(false)
     const [externalError, setExternalError] = React.useState<string | null>(null)
     const launchedForSource = React.useRef<string | null>(null)
     const { data: watchHistory } = useGetContinuityWatchHistoryItem(source?.mediaId)
@@ -47,6 +51,9 @@ export function DesktopPlayer() {
         const desktop = (window as any).seanimeDesktop as { onExternalMpv?: (cb: (event: { name: string, value: unknown }) => void) => () => void } | undefined
         if (!desktop?.onExternalMpv) return
         return desktop.onExternalMpv(event => {
+            if (event.name === "eof-reached" && event.value === true) {
+                setExternalEnded(true)
+            }
             if (event.name === "time-pos" && typeof event.value === "number") {
                 externalProgress.current.position = event.value
             } else if (event.name === "duration" && typeof event.value === "number") {
@@ -57,7 +64,7 @@ export function DesktopPlayer() {
             if (!shouldReportProgress(externalProgress.current.lastReport, Date.now())) return
             externalProgress.current.lastReport = Date.now()
             updateWatchHistory({
-                options: { mediaId: Number(source?.mediaId), episodeNumber: Number(source?.episodeNumber), currentTime: position, duration, kind: "external_player" },
+                options: { mediaId: Number(source?.mediaId), episodeNumber: Number(source?.episodeNumber), currentTime: position, duration, kind: "external_player", ...({ show: source?.media ? JSON.stringify(source.media) : undefined } as any) } as any,
             })
         })
     }, [mode, source?.mediaId, source?.episodeNumber, updateWatchHistory])
@@ -66,6 +73,16 @@ export function DesktopPlayer() {
         if (!source?.headers || Object.keys(source.headers).length === 0) return undefined
         return Object.entries(source.headers).map(([key, value]) => `${key}: ${value}`).join(",")
     }, [source?.headers])
+
+    const nextEpisodeNumber = React.useMemo(
+        () => nextEpisodeNumberAfter(source?.episodes as { episodeNumber: number, type?: string }[] | undefined, source?.episodeNumber),
+        [source?.episodes, source?.episodeNumber],
+    )
+    const nextIntent = React.useMemo(
+        () => (source ? nextEpisodeIntent(source.nextEpisodeAction, source.mediaId, nextEpisodeNumber) : null),
+        [source?.nextEpisodeAction, source?.mediaId, nextEpisodeNumber],
+    )
+    const setPlaybackIntent = useSetAtom(animeEntryPlaybackIntentAtom)
 
     const openExternal = React.useCallback(async () => {
         if (!source?.url) return
@@ -77,6 +94,7 @@ export function DesktopPlayer() {
         }
         setExternalState("launching")
         setExternalError(null)
+        setExternalEnded(false)
         const result = await desktop.openExternalPlayer({ url: source.url, headers, startAt: resumeAt })
         if (result?.ok) setExternalState("started")
         else {
@@ -116,6 +134,7 @@ export function DesktopPlayer() {
                 onUseMpv={() => setMode("embedded-mpv")}
                 mediaId={source.mediaId}
                 episodeNumber={source.episodeNumber}
+                media={source.media}
             />
         )
     }
@@ -135,6 +154,34 @@ export function DesktopPlayer() {
                     : "This format (MKV/HEVC or a stream needing custom headers) plays in the bundled mpv window. Close it to come back to the app."}
             </Text>
             {externalState === "launching" ? <ActivityIndicator color={DESKTOP.accent} /> : null}
+            {externalEnded ? (
+                <View style={{ gap: 10, marginTop: 6 }}>
+                    <Text style={{ color: DESKTOP.text, fontWeight: "800", textAlign: "center" }}>Playback finished</Text>
+                    {nextIntent ? (
+                        <Pressable
+                            accessibilityRole="button"
+                            onPress={() => {
+                                setPlaybackIntent(createAnimeEntryPlaybackIntent({
+                                    kind: nextIntent.kind,
+                                    mediaId: nextIntent.mediaId,
+                                    episodeNumber: nextIntent.episodeNumber,
+                                }))
+                                router.replace({ pathname: "/(app)/entry/anime/[id]", params: { id: String(nextIntent.mediaId), initialView: nextIntent.entryView } } as any)
+                            }}
+                            style={{ paddingHorizontal: 18, paddingVertical: 11, borderRadius: 8, backgroundColor: DESKTOP.accent }}
+                        >
+                            <Text style={{ color: "#fff", fontWeight: "700" }}>{`Next episode${nextEpisodeNumber ? ` ${nextEpisodeNumber}` : ""}`}</Text>
+                        </Pressable>
+                    ) : null}
+                    <Pressable
+                        accessibilityRole="button"
+                        onPress={() => void openExternal()}
+                        style={{ paddingHorizontal: 18, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}
+                    >
+                        <Text style={{ color: "#fff", fontWeight: "700" }}>Replay</Text>
+                    </Pressable>
+                </View>
+            ) : null}
             <View style={{ flexDirection: "row", gap: 12, marginTop: 8 }}>
                 <Pressable accessibilityRole="button" onPress={() => void openExternal()} style={{ paddingHorizontal: 18, paddingVertical: 11, borderRadius: 8, backgroundColor: DESKTOP.accent }}>
                     <Text style={{ color: "#fff", fontWeight: "700" }}>{externalState === "failed" ? "Try again" : "Open mpv again"}</Text>
