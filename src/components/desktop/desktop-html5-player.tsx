@@ -1,7 +1,7 @@
 import { useHandleCurrentMediaContinuity, useUpdateContinuityWatchHistoryItem } from "@/api/hooks/continuity.hooks"
 import { DESKTOP } from "@/components/desktop/desktop-theme"
 import { isReportableProgress, shouldReportProgress } from "@/lib/player/progress-reporter"
-import { getExternalPlayerPreference } from "@/lib/player/player-preferences"
+import { getExternalPlayerPreference, getPlayerPreferences } from "@/lib/player/player-preferences"
 import * as React from "react"
 import { ActivityIndicator, Pressable, Text, View } from "react-native"
 
@@ -293,6 +293,29 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
         return () => window.removeEventListener("keydown", onKey)
     }, [toggle, seekBy, changeVolume, toggleMute, desktop, onClose])
 
+    const showStats = React.useMemo(() => getPlayerPreferences().showStats, [])
+    const [stats, setStats] = React.useState<string>("")
+
+    React.useEffect(() => {
+        if (!showStats) return
+        const timer = setInterval(() => {
+            const video = videoRef.current
+            if (!video) return
+            const quality = (video as any).getVideoPlaybackQuality?.()
+            const dropped = quality?.droppedVideoFrames ?? 0
+            const total = quality?.totalVideoFrames ?? 0
+            const level = hlsLevels.find(item => item.index === hlsLevel)
+            setStats([
+                `${video.videoWidth}x${video.videoHeight}`,
+                `rs ${video.readyState}`,
+                level ? `${level.height}p` : hlsLevels.length ? "auto" : "progressive",
+                `${video.playbackRate}x`,
+                `${dropped}/${total} dropped`,
+            ].join(" · "))
+        }, 1000)
+        return () => clearInterval(timer)
+    }, [showStats, hlsLevel, hlsLevels])
+
     return (
         <View style={{ flex: 1, backgroundColor: "#000" }}>
             {/* Chromium's own media element: decode stays inside Windows' media stack, no GPU texture sharing. */}
@@ -302,6 +325,11 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
                 autoPlay,
                 style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", backgroundColor: "#000" },
             })}
+            {showStats ? (
+                <View style={{ position: "absolute", left: 14, top: 14, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, backgroundColor: "rgba(0,0,0,0.6)" }}>
+                    <Text style={{ color: "#d7d7de", fontSize: 11, fontVariant: ["tabular-nums"] }}>{stats || "collecting…"}</Text>
+                </View>
+            ) : null}
             {fallbackNotice ? (
                 <View style={{ position: "absolute", top: 14, left: 14, right: 14, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, backgroundColor: "rgba(20,20,24,0.92)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}>
                     <Text style={{ color: DESKTOP.text, fontSize: 12, flex: 1 }} numberOfLines={2}>{fallbackNotice}</Text>

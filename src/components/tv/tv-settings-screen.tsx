@@ -200,6 +200,7 @@ export function TVSettingsScreen() {
     const [testingPlayer, setTestingPlayer] = React.useState(false)
     const [externalAppName, setExternalAppName] = React.useState(getPlayerPreferences().externalPlayer)
     const [externalAppPath, setExternalAppPath] = React.useState(getPlayerPreferences().externalPlayerPath)
+    const [showStats, setShowStats] = React.useState(getPlayerPreferences().showStats)
     const [externalPlayerLabel, setExternalPlayerLabel] = React.useState(() =>
         playerLabel(getPlayerPreferences().externalPlayerTemplate),
     )
@@ -405,6 +406,18 @@ export function TVSettingsScreen() {
                                         const next = desktopPlayerMode === "external" ? "embedded" : "external"
                                         setPlayerPreferences({ desktopPlayerMode: next })
                                         setDesktopPlayerMode(next)
+                                    }}
+                                    showChevron
+                                />
+                                <Divider />
+                                <SettingsRow
+                                    label="Playback Stats"
+                                    detail={showStats ? "Overlay shown during playback" : "Show resolution, state and dropped frames"}
+                                    icon="speedometer-outline"
+                                    onPress={() => {
+                                        const next = !getPlayerPreferences().showStats
+                                        setPlayerPreferences({ showStats: next })
+                                        setShowStats(next)
                                     }}
                                     showChevron
                                 />
