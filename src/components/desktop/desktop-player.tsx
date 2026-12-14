@@ -1,6 +1,7 @@
 import { useGetContinuityWatchHistoryItem, useUpdateContinuityWatchHistoryItem } from "@/api/hooks/continuity.hooks"
 import { DESKTOP } from "@/components/desktop/desktop-theme"
 import { animeEntryPlaybackIntentAtom, createAnimeEntryPlaybackIntent } from "@/atoms/anime-entry.atoms"
+import { desktopNavRequestAtom } from "@/atoms/desktop-nav.atoms"
 import { nextEpisodeIntent, nextEpisodeNumberAfter } from "@/lib/player/next-episode-intent"
 import { getPlayerPreferences } from "@/lib/player/player-preferences"
 import { isReportableProgress, shouldReportProgress } from "@/lib/player/progress-reporter"
@@ -34,6 +35,11 @@ export function DesktopPlayer() {
     const { data: watchHistory } = useGetContinuityWatchHistoryItem(source?.mediaId)
     const { mutate: updateWatchHistory } = useUpdateContinuityWatchHistoryItem({ muteError: true })
     const setPlaybackIntent = useSetAtom(animeEntryPlaybackIntentAtom)
+    const setDesktopNavRequest = useSetAtom(desktopNavRequestAtom)
+    const openSettings = React.useCallback(() => {
+        setDesktopNavRequest("settings")
+        router.push("/(app)/(tabs)/(profile)")
+    }, [setDesktopNavRequest])
 
     const [launchState, setLaunchState] = React.useState<"idle" | "launching" | "started" | "failed">("idle")
     const [launchError, setLaunchError] = React.useState<string | null>(null)
@@ -137,7 +143,7 @@ export function DesktopPlayer() {
                     and its location in Settings → Media Player.
                 </Text>
                 <View style={{ flexDirection: "row", gap: 12, marginTop: 8 }}>
-                    <Pressable accessibilityRole="button" onPress={() => router.push("/(app)/(tabs)/(profile)")} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: DESKTOP.accent }}>
+                    <Pressable accessibilityRole="button" onPress={openSettings} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: DESKTOP.accent }}>
                         <Text style={{ color: "#fff", fontWeight: "700" }}>Open Settings</Text>
                     </Pressable>
                     <Pressable accessibilityRole="button" onPress={() => router.back()} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
@@ -182,7 +188,7 @@ export function DesktopPlayer() {
                 <Pressable accessibilityRole="button" onPress={() => void openExternal()} style={{ paddingHorizontal: 18, paddingVertical: 11, borderRadius: 8, backgroundColor: ended || launchState === "failed" ? DESKTOP.accent : "rgba(255,255,255,0.12)" }}>
                     <Text style={{ color: "#fff", fontWeight: "700" }}>{ended ? "Replay" : "Open player again"}</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" onPress={() => router.push("/(app)/(tabs)/(profile)")} style={{ paddingHorizontal: 18, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
+                <Pressable accessibilityRole="button" onPress={openSettings} style={{ paddingHorizontal: 18, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
                     <Text style={{ color: "#fff", fontWeight: "700" }}>Change player</Text>
                 </Pressable>
                 <Pressable
