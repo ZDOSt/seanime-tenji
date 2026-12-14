@@ -1,0 +1,246 @@
+import { DESKTOP } from "@/components/desktop/desktop-theme"
+import * as React from "react"
+import { ActivityIndicator, Pressable, Text, View } from "react-native"
+
+/**
+ * Desktop playback that uses Windows the way Windows wants to be used: the Chromium media stack (Media Foundation /
+ * hardware decode) instead of sharing GPU textures with libmpv. This is the in-app player for streams Chromium can
+ * decode directly (H.264/AAC in MP4, WebM) and for HLS via hls.js. Streams Chromium cannot decode (MKV/HEVC) still go
+ * to mpv — see the mpv fallback in the desktop player.
+ */
+export type DesktopHtml5PlayerProps = {
+    url: string
+    title?: string
+    episode?: string
+    onClose?: () => void
+    onError?: (message: string) => void
+    autoPlay?: boolean
+    /** Switch to the embedded libmpv engine for formats Chromium cannot decode (MKV/HEVC). */
+    onUseMpv?: () => void
+}
+
+const controlButton = {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+    backgroundColor: "rgba(255,255,255,0.12)",
+} as const
+
+function formatTime(seconds: number): string {
+    if (!Number.isFinite(seconds) || seconds < 0) return "0:00"
+    const total = Math.floor(seconds)
+    const hours = Math.floor(total / 3600)
+    const minutes = Math.floor((total % 3600) / 60)
+    const secs = total % 60
+    return hours > 0
+        ? `${hours}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`
+        : `${minutes}:${String(secs).padStart(2, "0")}`
+}
+
+export function DesktopHtml5Player({ url, title, episode, onClose, onError, autoPlay = true, onUseMpv }: DesktopHtml5PlayerProps) {
+    const videoRef = React.useRef<HTMLVideoElement | null>(null)
+    const hlsRef = React.useRef<{ destroy: () => void } | null>(null)
+    const [position, setPosition] = React.useState(0)
+    const [duration, setDuration] = React.useState(0)
+    const [paused, setPaused] = React.useState(true)
+    const [buffering, setBuffering] = React.useState(true)
+    const [muted, setMuted] = React.useState(false)
+    const [volume, setVolume] = React.useState(1)
+    const [rate, setRate] = React.useState(1)
+    const [error, setError] = React.useState<string | null>(null)
+    const [barWidth, setBarWidth] = React.useState(0)
+    const desktop = typeof window !== "undefined" ? (window as any).seanimeDesktop as { toggleFullscreen?: () => Promise<unknown>; openExternalPlayer?: (payload: { url: string, headers?: string }) => Promise<unknown> } | undefined : undefined
+
+    React.useEffect(() => {
+        const video = videoRef.current
+        if (!video) return
+        let cancelled = false
+
+        const handleTime = () => setPosition(video.currentTime)
+        const handleDuration = () => setDuration(Number.isFinite(video.duration) ? video.duration : 0)
+        const handlePlay = () => setPaused(false)
+        const handlePause = () => setPaused(true)
+        const handleWaiting = () => setBuffering(true)
+        const handlePlaying = () => setBuffering(false)
+        const handleEnded = () => setPaused(true)
+        const handleError = () => {
+            const message = video.error?.message || `video error ${video.error?.code ?? "unknown"}`
+            setError(message)
+            onError?.(message)
+        }
+
+        video.addEventListener("timeupdate", handleTime)
+        video.addEventListener("durationchange", handleDuration)
+        video.addEventListener("play", handlePlay)
+        video.addEventListener("pause", handlePause)
+        video.addEventListener("waiting", handleWaiting)
+        video.addEventListener("playing", handlePlaying)
+        video.addEventListener("ended", handleEnded)
+        video.addEventListener("error", handleError)
+
+        const isHls = /\.m3u8($|\?)/i.test(url)
+        if (isHls) {
+            void import("hls.js").then(mod => {
+                if (cancelled) return
+                const Hls = (mod as any).default ?? mod
+                if (!Hls?.isSupported?.()) {
+                    setError("HLS is not supported in this build")
+                    return
+                }
+                const hls = new Hls({ enableWorker: true })
+                hlsRef.current = hls
+                hls.loadSource(url)
+                hls.attachMedia(video)
+                hls.on(Hls.Events.ERROR, (_event: unknown, data: any) => {
+                    if (data?.fatal) {
+                        const message = `HLS error: ${data.type} ${data.details}`
+                        setError(message)
+                        onError?.(message)
+                    }
+                })
+            })
+        } else {
+            video.src = url
+        }
+
+        if (autoPlay) {
+            void video.play().catch(() => { /* autoplay policy or unsupported codec; the overlay shows the state */ })
+        }
+
+        return () => {
+            cancelled = true
+            hlsRef.current?.destroy()
+            hlsRef.current = null
+            video.removeEventListener("timeupdate", handleTime)
+            video.removeEventListener("durationchange", handleDuration)
+            video.removeEventListener("play", handlePlay)
+            video.removeEventListener("pause", handlePause)
+            video.removeEventListener("waiting", handleWaiting)
+            video.removeEventListener("playing", handlePlaying)
+            video.removeEventListener("ended", handleEnded)
+            video.removeEventListener("error", handleError)
+        }
+    }, [url, autoPlay, onError])
+
+    const toggle = React.useCallback(() => {
+        const video = videoRef.current
+        if (!video) return
+        if (video.paused) void video.play()
+        else video.pause()
+    }, [])
+
+    const seekBy = React.useCallback((delta: number) => {
+        const video = videoRef.current
+        if (!video) return
+        video.currentTime = Math.max(0, Math.min((video.duration || 0) - 0.25, video.currentTime + delta))
+    }, [])
+
+    const seekTo = React.useCallback((fraction: number) => {
+        const video = videoRef.current
+        if (!video || !Number.isFinite(video.duration)) return
+        video.currentTime = Math.max(0, Math.min(video.duration - 0.25, fraction * video.duration))
+    }, [])
+
+    const changeVolume = React.useCallback((delta: number) => {
+        const video = videoRef.current
+        if (!video) return
+        const next = Math.max(0, Math.min(1, video.volume + delta))
+        video.volume = next
+        setVolume(next)
+    }, [])
+
+    const toggleMute = React.useCallback(() => {
+        const video = videoRef.current
+        if (!video) return
+        video.muted = !video.muted
+        setMuted(video.muted)
+    }, [])
+
+    const cycleRate = React.useCallback(() => {
+        const video = videoRef.current
+        if (!video) return
+        const rates = [1, 1.25, 1.5, 2, 0.75]
+        const next = rates[(rates.indexOf(video.playbackRate) + 1) % rates.length]
+        video.playbackRate = next
+        setRate(next)
+    }, [])
+
+    React.useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === " " || event.key === "k") { event.preventDefault(); toggle() }
+            else if (event.key === "ArrowRight") seekBy(10)
+            else if (event.key === "ArrowLeft") seekBy(-10)
+            else if (event.key === "ArrowUp") changeVolume(0.05)
+            else if (event.key === "ArrowDown") changeVolume(-0.05)
+            else if (event.key === "m") toggleMute()
+            else if (event.key === "f") void desktop?.toggleFullscreen?.()
+            else if (event.key === "Escape") onClose?.()
+        }
+        window.addEventListener("keydown", onKey)
+        return () => window.removeEventListener("keydown", onKey)
+    }, [toggle, seekBy, changeVolume, toggleMute, desktop, onClose])
+
+    return (
+        <View style={{ flex: 1, backgroundColor: "#000" }}>
+            {/* Chromium's own media element: decode stays inside Windows' media stack, no GPU texture sharing. */}
+            {React.createElement("video", {
+                ref: (node: HTMLVideoElement | null) => { videoRef.current = node },
+                playsInline: true,
+                autoPlay,
+                style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", backgroundColor: "#000" },
+            })}
+            {buffering && !error ? (
+                <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
+                    <ActivityIndicator color={DESKTOP.accent} />
+                </View>
+            ) : null}
+            {error ? (
+                <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.78)", padding: 24 }}>
+                    <Text style={{ color: "#fff", fontSize: 18, fontWeight: "800", marginBottom: 10 }}>This stream needs another player</Text>
+                    <Text style={{ color: "#bbb", maxWidth: 640, textAlign: "center", marginBottom: 16 }}>{error}</Text>
+                    <Text style={{ color: "#8b8b98", maxWidth: 640, textAlign: "center", marginBottom: 18 }}>Chromium can decode MP4/H.264, WebM and HLS. MKV and HEVC need mpv.</Text>
+                    <View style={{ flexDirection: "row", gap: 12 }}>
+                        {onUseMpv ? (
+                            <Pressable onPress={onUseMpv} style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, backgroundColor: DESKTOP.accent }}>
+                                <Text style={{ color: "#fff", fontWeight: "700" }}>Try embedded mpv</Text>
+                            </Pressable>
+                        ) : null}
+                        {desktop?.openExternalPlayer ? (
+                            <Pressable
+                                onPress={() => void desktop.openExternalPlayer?.({ url })}
+                                style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}
+                            >
+                                <Text style={{ color: "#fff", fontWeight: "700" }}>Open in mpv</Text>
+                            </Pressable>
+                        ) : null}
+                    </View>
+                </View>
+            ) : null}
+            <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: 18, backgroundColor: "rgba(0,0,0,0.55)" }}>
+                <View
+                    onLayout={event => setBarWidth(event.nativeEvent.layout.width)}
+                    onPointerDown={(event: any) => {
+                        const x = event.nativeEvent.offsetX ?? event.nativeEvent.locationX ?? 0
+                        if (barWidth > 0) seekTo(x / barWidth)
+                    }}
+                    style={{ height: 8, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.2)", marginBottom: 12 }}
+                >
+                    <View style={{ width: `${duration > 0 ? Math.min(100, (position / duration) * 100) : 0}%`, height: 8, borderRadius: 4, backgroundColor: DESKTOP.accent }} />
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                    <Pressable onPress={toggle} style={controlButton}><Text style={{ color: "#fff", fontSize: 16 }}>{paused ? "▶" : "❚❚"}</Text></Pressable>
+                    <Pressable onPress={() => seekBy(-10)} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>-10s</Text></Pressable>
+                    <Pressable onPress={() => seekBy(10)} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>+10s</Text></Pressable>
+                    <Text style={{ color: "#fff", fontVariant: ["tabular-nums"], fontSize: 12 }}>{formatTime(position)} / {formatTime(duration)}</Text>
+                    <Text style={{ color: "#fff", flex: 1, fontSize: 12 }} numberOfLines={1}>{title}{episode ? ` · ${episode}` : ""}</Text>
+                    <Pressable onPress={cycleRate} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>{rate}x</Text></Pressable>
+                    <Pressable onPress={() => changeVolume(0.1)} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>Vol+</Text></Pressable>
+                    <Pressable onPress={() => changeVolume(-0.1)} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>Vol-</Text></Pressable>
+                    <Pressable onPress={toggleMute} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>{muted ? "Muted" : "Mute"}</Text></Pressable>
+                    <Pressable onPress={() => void desktop?.toggleFullscreen?.()} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>Fullscreen</Text></Pressable>
+                    {onClose ? <Pressable onPress={onClose} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>Close</Text></Pressable> : null}
+                </View>
+            </View>
+        </View>
+    )
+}

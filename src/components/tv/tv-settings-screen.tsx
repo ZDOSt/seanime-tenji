@@ -391,6 +391,18 @@ export function TVSettingsScreen() {
                             trailing={checkingRelease ? <ActivityIndicator size="small" color="white" /> : undefined}
                             showChevron={false}
                         />
+                        {isDesktopWeb && (
+                            <>
+                                <Divider />
+                                <SettingsRow
+                                    label="Playback Test"
+                                    detail="Play a short H.264 sample with the built-in player"
+                                    icon="play-circle-outline"
+                                    onPress={() => router.push("/video-test")}
+                                    showChevron
+                                />
+                            </>
+                        )}
                         {Updates.isEnabled && (
                             <>
                                 <Divider />
