@@ -16,7 +16,11 @@ type DesktopBridge = {
     closePlayer?: () => Promise<unknown>
     onPlayerEvent?: (callback: (event: { position?: number, duration?: number, paused?: boolean, ended?: boolean, tracking?: boolean, mode?: string }) => void) => () => void
     log?: (level: string, message: string) => Promise<unknown>
+    getTracks?: () => Promise<{ ok: boolean, supported: boolean, reason?: string, audio?: DesktopTrack[], subtitles?: DesktopTrack[] }>
+    setTrack?: (kind: "audio" | "sub", id: number | null) => Promise<{ ok: boolean, error?: string }>
 }
+
+type DesktopTrack = { id: number, label: string, lang?: string, selected?: boolean }
 
 /**
  * The desktop app no longer ships a player. It launches the player chosen in Settings and watches it so Continue
@@ -46,6 +50,8 @@ export function DesktopPlayer() {
     const [tracking, setTracking] = React.useState<"pending" | "on" | "off">("pending")
     const [trackingMode, setTrackingMode] = React.useState<string | null>(null)
     const [ended, setEnded] = React.useState(false)
+    const [tracks, setTracks] = React.useState<{ supported: boolean, reason?: string, audio: DesktopTrack[], subtitles: DesktopTrack[] }>({ supported: false, audio: [], subtitles: [] })
+    const [trackMenu, setTrackMenu] = React.useState<"audio" | "sub" | null>(null)
     const progress = React.useRef({ position: 0, duration: 0, lastReport: 0 })
 
     const resumeAt = React.useMemo(() => {
@@ -65,6 +71,35 @@ export function DesktopPlayer() {
         () => (source ? nextEpisodeIntent(source.nextEpisodeAction, source.mediaId, nextEpisodeNumber) : null),
         [source?.nextEpisodeAction, source?.mediaId, nextEpisodeNumber],
     )
+
+    const refreshTracks = React.useCallback(async () => {
+        const result = await desktop?.getTracks?.()
+        if (!result) return
+        setTracks({
+            supported: Boolean(result.supported),
+            reason: result.reason,
+            audio: result.audio ?? [],
+            subtitles: result.subtitles ?? [],
+        })
+    }, [desktop])
+
+    React.useEffect(() => {
+        if (launchState !== "started") return
+        let attempts = 0
+        const timer = setInterval(() => {
+            attempts++
+            void refreshTracks()
+            if (attempts > 8) clearInterval(timer)
+        }, 1500)
+        void refreshTracks()
+        return () => clearInterval(timer)
+    }, [launchState, refreshTracks])
+
+    const chooseTrack = React.useCallback(async (kind: "audio" | "sub", id: number | null) => {
+        setTrackMenu(null)
+        await desktop?.setTrack?.(kind, id)
+        setTimeout(() => void refreshTracks(), 500)
+    }, [desktop, refreshTracks])
 
     const openExternal = React.useCallback(async () => {
         if (!source?.url || !configured || !executable) return
@@ -182,6 +217,33 @@ export function DesktopPlayer() {
                             ? "Audio / subtitles: # cycles audio tracks, J cycles subtitle tracks."
                             : "Track selection depends on your player."}
             </Text>
+            {tracks.supported ? (
+                <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
+                    <Pressable accessibilityRole="button" onPress={() => setTrackMenu(trackMenu === "audio" ? null : "audio")} style={{ paddingHorizontal: 16, paddingVertical: 9, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
+                        <Text style={{ color: "#fff", fontWeight: "700" }}>{`Audio${tracks.audio.find(track => track.selected) ? `: ${tracks.audio.find(track => track.selected)?.label}` : ""}`}</Text>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" onPress={() => setTrackMenu(trackMenu === "sub" ? null : "sub")} style={{ paddingHorizontal: 16, paddingVertical: 9, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
+                        <Text style={{ color: "#fff", fontWeight: "700" }}>{`Subtitles${tracks.subtitles.find(track => track.selected) ? `: ${tracks.subtitles.find(track => track.selected)?.label}` : ": off"}`}</Text>
+                    </Pressable>
+                </View>
+            ) : null}
+            {trackMenu ? (
+                <View style={{ position: "absolute", left: 40, right: 40, bottom: 90, borderRadius: 12, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)", backgroundColor: "#141416", paddingVertical: 8, maxWidth: 720, alignSelf: "center", width: "100%" }}>
+                    {trackMenu === "sub" ? (
+                        <Pressable accessibilityRole="button" onPress={() => void chooseTrack("sub", null)} style={{ paddingHorizontal: 18, paddingVertical: 11 }}>
+                            <Text style={{ color: DESKTOP.text }}>Off</Text>
+                        </Pressable>
+                    ) : null}
+                    {(trackMenu === "audio" ? tracks.audio : tracks.subtitles).map(track => (
+                        <Pressable key={`${trackMenu}-${track.id}`} accessibilityRole="button" onPress={() => void chooseTrack(trackMenu, track.id)} style={{ paddingHorizontal: 18, paddingVertical: 11 }}>
+                            <Text style={{ color: track.selected ? DESKTOP.accent : DESKTOP.text }}>{`${track.label}${track.lang ? ` (${track.lang})` : ""}${track.selected ? "  ✓" : ""}`}</Text>
+                        </Pressable>
+                    ))}
+                    {(trackMenu === "audio" ? tracks.audio : tracks.subtitles).length === 0 ? (
+                        <Text style={{ color: DESKTOP.textMuted, paddingHorizontal: 18, paddingVertical: 11 }}>No tracks reported yet — try again in a moment.</Text>
+                    ) : null}
+                </View>
+            ) : null}
             {launchState === "launching" ? <ActivityIndicator color={DESKTOP.accent} /> : null}
             <View style={{ flexDirection: "row", gap: 12, marginTop: 8, flexWrap: "wrap", justifyContent: "center" }}>
                 {nextIntent && ended ? (
