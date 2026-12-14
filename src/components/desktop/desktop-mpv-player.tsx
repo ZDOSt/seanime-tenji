@@ -1,6 +1,8 @@
+import { useUpdateContinuityWatchHistoryItem } from "@/api/hooks/continuity.hooks"
 import { animeEntryPlaybackIntentAtom, createAnimeEntryPlaybackIntent } from "@/atoms/anime-entry.atoms"
 import { DESKTOP } from "@/components/desktop/desktop-theme"
 import { chapterMarkers, parseMpvChapters, type MpvChapter } from "@/lib/player/mpv-chapters"
+import { isReportableProgress, shouldReportProgress } from "@/lib/player/progress-reporter"
 import { nextEpisodeIntent, nextEpisodeNumberAfter } from "@/lib/player/next-episode-intent"
 import { mpvTrackPropertyValue, parseMpvTrackList, type MpvTrack } from "@/lib/player/mpv-tracks"
 import { useActivePlaybackSource } from "@/lib/player/session"
@@ -77,7 +79,17 @@ export function DesktopMpvPlayer() {
     const hideTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
     const loadedRef = React.useRef<string | null>(null)
 
-    useMpvPrismEvent(player, "position", event => setPosition(event.position ?? 0))
+    useMpvPrismEvent(player, "position", event => {
+        const next = event.position ?? 0
+        setPosition(next)
+        const mediaId = source?.mediaId
+        const episodeNumber = source?.episodeNumber
+        const now = Date.now()
+        if (isReportableProgress(mediaId, episodeNumber, next, duration) && shouldReportProgress(lastProgressReport.current, now)) {
+            lastProgressReport.current = now
+            updateWatchHistory({ options: { mediaId: Number(mediaId), episodeNumber: Number(episodeNumber), currentTime: next, duration, kind: "mediastream" } })
+        }
+    })
     useMpvPrismEvent(player, "duration", event => setDuration(event.duration ?? 0))
     useMpvPrismEvent(player, "paused", event => setPaused(event.paused ?? true))
     useMpvPrismEvent(player, "error", event => setError(event.message ?? "Playback failed"))
@@ -171,6 +183,8 @@ export function DesktopMpvPlayer() {
         void player?.command(["add", "chapter", direction])
     }, [player])
     const setPlaybackIntent = useSetAtom(animeEntryPlaybackIntentAtom)
+    const { mutate: updateWatchHistory } = useUpdateContinuityWatchHistoryItem({ muteError: true })
+    const lastProgressReport = React.useRef(0)
 
     const nextEpisodeNumber = React.useMemo(
         () => nextEpisodeNumberAfter(source?.episodes as { episodeNumber: number, type?: string }[] | undefined, source?.episodeNumber),

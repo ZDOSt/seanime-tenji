@@ -38,6 +38,8 @@ export function DesktopPlayer() {
                 title={source.media ? (source.media.title?.userPreferred || source.media.title?.romaji || "") : ""}
                 episode={source.episodeNumber ? `Episode ${source.episodeNumber}` : undefined}
                 onUseMpv={() => setEngine("mpv")}
+                mediaId={source.mediaId}
+                episodeNumber={source.episodeNumber}
             />
         )
     }

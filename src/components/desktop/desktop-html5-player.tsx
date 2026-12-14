@@ -1,4 +1,6 @@
+import { useHandleContinuityWithMediaPlayer, useHandleCurrentMediaContinuity } from "@/api/hooks/continuity.hooks"
 import { DESKTOP } from "@/components/desktop/desktop-theme"
+import { isReportableProgress, shouldReportProgress } from "@/lib/player/progress-reporter"
 import * as React from "react"
 import { ActivityIndicator, Pressable, Text, View } from "react-native"
 
@@ -17,6 +19,8 @@ export type DesktopHtml5PlayerProps = {
     autoPlay?: boolean
     /** Switch to the embedded libmpv engine for formats Chromium cannot decode (MKV/HEVC). */
     onUseMpv?: () => void
+    mediaId?: number
+    episodeNumber?: number
 }
 
 const controlButton = {
@@ -37,7 +41,7 @@ function formatTime(seconds: number): string {
         : `${minutes}:${String(secs).padStart(2, "0")}`
 }
 
-export function DesktopHtml5Player({ url, title, episode, onClose, onError, autoPlay = true, onUseMpv }: DesktopHtml5PlayerProps) {
+export function DesktopHtml5Player({ url, title, episode, onClose, onError, autoPlay = true, onUseMpv, mediaId, episodeNumber }: DesktopHtml5PlayerProps) {
     const videoRef = React.useRef<HTMLVideoElement | null>(null)
     const hlsRef = React.useRef<{ destroy: () => void } | null>(null)
     const [position, setPosition] = React.useState(0)
@@ -51,18 +55,41 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
     const [barWidth, setBarWidth] = React.useState(0)
     const desktop = typeof window !== "undefined" ? (window as any).seanimeDesktop as { toggleFullscreen?: () => Promise<unknown>; openExternalPlayer?: (payload: { url: string, headers?: string }) => Promise<unknown> } | undefined : undefined
 
+    // Watch progress belongs to the server, not the player: report it the way Tenji does so Continue Watching and
+    // AniList progress move when the desktop app is used.
+    const { handleUpdateWatchHistory } = useHandleContinuityWithMediaPlayer(videoRef as unknown as React.RefObject<HTMLVideoElement>, episodeNumber, mediaId)
+    const { getEpisodeContinuitySeekTo } = useHandleCurrentMediaContinuity(mediaId)
+    const lastReportRef = React.useRef(0)
+    const reportProgress = React.useCallback(() => {
+        const video = videoRef.current
+        if (!video) return
+        const now = Date.now()
+        if (!isReportableProgress(mediaId, episodeNumber, video.currentTime, video.duration)) return
+        if (!shouldReportProgress(lastReportRef.current, now)) return
+        lastReportRef.current = now
+        handleUpdateWatchHistory()
+    }, [handleUpdateWatchHistory, mediaId, episodeNumber])
+
     React.useEffect(() => {
         const video = videoRef.current
         if (!video) return
         let cancelled = false
 
-        const handleTime = () => setPosition(video.currentTime)
+        const handleTime = () => {
+            setPosition(video.currentTime)
+            reportProgress()
+        }
         const handleDuration = () => setDuration(Number.isFinite(video.duration) ? video.duration : 0)
         const handlePlay = () => setPaused(false)
-        const handlePause = () => setPaused(true)
+        const handlePause = () => { setPaused(true); reportProgress() }
         const handleWaiting = () => setBuffering(true)
         const handlePlaying = () => setBuffering(false)
         const handleEnded = () => setPaused(true)
+        const handleLoaded = () => {
+            if (!video) return
+            const seekTo = getEpisodeContinuitySeekTo(episodeNumber, video.currentTime, video.duration)
+            if (seekTo > 0) video.currentTime = seekTo
+        }
         const handleError = () => {
             const message = video.error?.message || `video error ${video.error?.code ?? "unknown"}`
             setError(message)
@@ -76,6 +103,7 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
         video.addEventListener("waiting", handleWaiting)
         video.addEventListener("playing", handlePlaying)
         video.addEventListener("ended", handleEnded)
+        video.addEventListener("loadedmetadata", handleLoaded)
         video.addEventListener("error", handleError)
 
         const isHls = /\.m3u8($|\?)/i.test(url)
@@ -118,9 +146,11 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
             video.removeEventListener("waiting", handleWaiting)
             video.removeEventListener("playing", handlePlaying)
             video.removeEventListener("ended", handleEnded)
+            video.removeEventListener("loadedmetadata", handleLoaded)
             video.removeEventListener("error", handleError)
         }
-    }, [url, autoPlay, onError])
+
+    }, [url, autoPlay, onError, episodeNumber, getEpisodeContinuitySeekTo, reportProgress])
 
     const toggle = React.useCallback(() => {
         const video = videoRef.current
