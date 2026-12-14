@@ -12,11 +12,12 @@ import { DESKTOP } from "@/components/desktop/desktop-theme"
 import { useDiscoverRecentlyAired, useDiscoverTrendingAnime } from "@/components/features/discover/discover-queries"
 import { useAnimeLibraryCollection } from "@/hooks/use-anime-library-collection"
 import { mediaTitle } from "@/lib/media-metadata"
+import { matchesSearch } from "@/lib/desktop-search"
 import { router } from "expo-router"
 import * as React from "react"
 import { Image } from "expo-image"
 import { LinearGradient } from "expo-linear-gradient"
-import { ActivityIndicator, Pressable, Text, View } from "react-native"
+import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native"
 
 /**
  * Desktop home: the TV home's shape (hero, Continue watching, library shelves) rebuilt with desktop primitives so
@@ -39,7 +40,27 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
 
     // The TV home rotates its hero through what you are watching. Do the same on desktop, but slowly and only over a
     // handful of items, and let the dots jump straight to one.
-    const heroItems = React.useMemo(() => continueWatchingList.slice(0, 5), [continueWatchingList])
+    const [search, setSearch] = React.useState("")
+    const query = search.trim().toLowerCase()
+    const matches = React.useCallback((media?: AL_BaseAnime | null) => {
+        if (!query) return true
+        return !!media && matchesSearch(mediaTitle(media), query)
+    }, [query])
+
+    const filteredContinue = React.useMemo(
+        () => (query ? continueWatchingList.filter(item => matches(item.episode.baseAnime)) : continueWatchingList),
+        [continueWatchingList, query, matches],
+    )
+    const filteredTrending = React.useMemo(
+        () => (query ? trendingMedia.filter(media => matches(media)) : trendingMedia),
+        [trendingMedia, query, matches],
+    )
+    const filteredRecentlyAired = React.useMemo(
+        () => (query ? recentlyAiredMedia.filter(media => matches(media)) : recentlyAiredMedia),
+        [recentlyAiredMedia, query, matches],
+    )
+
+    const heroItems = React.useMemo(() => filteredContinue.slice(0, 5), [filteredContinue])
     const [heroIndex, setHeroIndex] = React.useState(0)
     const heroCount = heroItems.length
 
@@ -71,6 +92,12 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
             .filter(shelf => shelf.media.length > 0)
     }, [libraryCollectionList])
 
+    const filteredShelves = React.useMemo(
+        () => shelves
+            .map(shelf => ({ ...shelf, media: query ? shelf.media.filter(media => matches(media)) : shelf.media }))
+            .filter(shelf => shelf.media.length > 0),
+        [shelves, query, matches],
+    )
     const openEntry = React.useCallback((mediaId?: number) => {
         if (!mediaId) return
         router.push({ pathname: "/(app)/entry/anime/[id]", params: { id: String(mediaId) } } as any)
@@ -88,6 +115,15 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
 
     return (
         <DesktopPage active="anime" onNavigate={onNavigate}>
+            <View style={{ paddingHorizontal: DESKTOP.gutter, paddingTop: 18 }}>
+                <TextInput
+                    value={search}
+                    onChangeText={setSearch}
+                    placeholder="Search your library"
+                    placeholderTextColor={DESKTOP.textFaint}
+                    style={{ height: 42, borderRadius: 10, paddingHorizontal: 14, color: DESKTOP.text, backgroundColor: DESKTOP.surface, borderWidth: 1, borderColor: DESKTOP.border }}
+                />
+            </View>
             {!!heroItem?.episode?.baseAnime && (
                 <View style={{ paddingHorizontal: DESKTOP.gutter }}>
                     <View
@@ -159,12 +195,12 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
             )}
 
             <DesktopRow rowKey="continue-watching">
-                <DesktopSectionHeader title="Continue watching" detail={`${continueWatchingList.length}`} />
-                {continueWatchingList.length === 0 ? (
+                <DesktopSectionHeader title="Continue watching" detail={`${filteredContinue.length}`} />
+                {filteredContinue.length === 0 ? (
                     <DesktopEmpty label="Nothing here yet. Start watching an anime and it will appear." />
                 ) : (
                     <DesktopCardStrip>
-                        {continueWatchingList.map((item, index) => {
+                        {filteredContinue.map((item, index) => {
                             const episode = item.episode
                             const media = episode.baseAnime
                             const image = episode.episodeMetadata?.image ?? media?.bannerImage ?? media?.coverImage?.extraLarge
@@ -186,11 +222,11 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
                 )}
             </DesktopRow>
 
-            {trendingMedia.length > 0 ? (
+            {filteredTrending.length > 0 ? (
                 <DesktopRow rowKey="trending">
-                    <DesktopSectionHeader title="Trending now" detail={`${trendingMedia.length}`} />
+                    <DesktopSectionHeader title="Trending now" detail={`${filteredTrending.length}`} />
                     <DesktopCardStrip>
-                        {trendingMedia.slice(0, 20).map(media => (
+                        {filteredTrending.slice(0, 20).map(media => (
                             <DesktopPosterCard
                                 key={`trending-${media.id}`}
                                 image={media.coverImage?.extraLarge ?? media.coverImage?.large ?? undefined}
@@ -203,11 +239,11 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
                 </DesktopRow>
             ) : null}
 
-            {recentlyAiredMedia.length > 0 ? (
+            {filteredRecentlyAired.length > 0 ? (
                 <DesktopRow rowKey="recently-aired">
-                    <DesktopSectionHeader title="Recently aired" detail={`${recentlyAiredMedia.length}`} />
+                    <DesktopSectionHeader title="Recently aired" detail={`${filteredRecentlyAired.length}`} />
                     <DesktopCardStrip>
-                        {recentlyAiredMedia.slice(0, 20).map(media => (
+                        {filteredRecentlyAired.slice(0, 20).map(media => (
                             <DesktopPosterCard
                                 key={`aired-${media.id}`}
                                 image={media.coverImage?.extraLarge ?? media.coverImage?.large ?? undefined}
@@ -220,7 +256,7 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
                 </DesktopRow>
             ) : null}
 
-            {shelves.map(shelf => (
+            {filteredShelves.map(shelf => (
                 <DesktopRow key={shelf.type ?? shelf.title} rowKey={String(shelf.type ?? shelf.title)}>
                     <DesktopSectionHeader title={shelf.title} detail={`${shelf.media.length}`} />
                     <DesktopCardStrip>
