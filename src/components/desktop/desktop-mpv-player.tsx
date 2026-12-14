@@ -269,13 +269,14 @@ export function DesktopMpvPlayer({ onFatal, onRequestExternal }: { onFatal?: (me
     const pickAudio = React.useCallback((id: number) => {
         setCurrentAudio(id)
         setMenu(null)
-        void player?.setProperty("aid", mpvTrackPropertyValue(id))
+        // Use the dedicated track selector: setProperty("aid", number) is sent as a double and mpv rejects it.
+        void player?.selectTrack("audio", id as any)
     }, [player])
 
     const pickSubtitle = React.useCallback((id: number | null) => {
         setCurrentSub(id)
         setMenu(null)
-        void player?.setProperty("sid", mpvTrackPropertyValue(id))
+        void player?.selectTrack("subtitle", (id ?? "no") as any)
     }, [player])
 
     const audioLabel = audioTracks.find(track => track.id === currentAudio)?.label ?? "Audio"
