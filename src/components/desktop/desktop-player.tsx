@@ -12,7 +12,7 @@ import * as React from "react"
 import { ActivityIndicator, Pressable, Text, View } from "react-native"
 
 type DesktopBridge = {
-    launchPlayer?: (payload: { player: string, executable: string, url: string, headers?: string, startAt?: number, mediaId?: number, episodeNumber?: number }) => Promise<{ ok?: boolean, tracking?: string, error?: string }>
+    launchPlayer?: (payload: { player: string, executable: string, url: string, headers?: string, startAt?: number, mediaId?: number, episodeNumber?: number, audioLanguage?: string, subtitleLanguage?: string }) => Promise<{ ok?: boolean, tracking?: string, error?: string }>
     closePlayer?: () => Promise<unknown>
     onPlayerEvent?: (callback: (event: { position?: number, duration?: number, paused?: boolean, ended?: boolean, tracking?: boolean, mode?: string }) => void) => () => void
     log?: (level: string, message: string) => Promise<unknown>
@@ -38,7 +38,7 @@ export function DesktopPlayer() {
     const setDesktopNavRequest = useSetAtom(desktopNavRequestAtom)
     const openSettings = React.useCallback(() => {
         setDesktopNavRequest("settings")
-        router.push("/(app)/(tabs)/(profile)")
+        router.push("/desktop-settings")
     }, [setDesktopNavRequest])
 
     const [launchState, setLaunchState] = React.useState<"idle" | "launching" | "started" | "failed">("idle")
@@ -88,6 +88,8 @@ export function DesktopPlayer() {
             startAt: resumeAt,
             mediaId: source.mediaId,
             episodeNumber: source.episodeNumber,
+            audioLanguage: prefs.preferredAudioLanguages,
+            subtitleLanguage: prefs.preferredSubtitleLanguages,
         })
         if (result?.ok) {
             setLaunchState("started")
@@ -171,6 +173,15 @@ export function DesktopPlayer() {
                     : `${source.media?.title?.userPreferred ?? source.media?.title?.romaji ?? ""}${source.episodeNumber ? ` · Episode ${source.episodeNumber}` : ""}`}
             </Text>
             <Text style={{ color: tracking === "off" ? "#f0a35e" : DESKTOP.textMuted, textAlign: "center" }}>{trackingLabel}</Text>
+            <Text style={{ color: DESKTOP.textFaint, textAlign: "center", fontSize: 12, maxWidth: 720 }}>
+                {prefs.mediaPlayer === "vlc"
+                    ? "Audio / subtitles: VLC menus Audio and Subtitles, or B cycles audio and V cycles subtitles."
+                    : prefs.mediaPlayer === "mpc-hc"
+                        ? "Audio / subtitles: right-click → Audio / Subtitles, or use A and S."
+                        : prefs.mediaPlayer === "mpv"
+                            ? "Audio / subtitles: # cycles audio tracks, J cycles subtitle tracks."
+                            : "Track selection depends on your player."}
+            </Text>
             {launchState === "launching" ? <ActivityIndicator color={DESKTOP.accent} /> : null}
             <View style={{ flexDirection: "row", gap: 12, marginTop: 8, flexWrap: "wrap", justifyContent: "center" }}>
                 {nextIntent && ended ? (

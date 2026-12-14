@@ -418,51 +418,6 @@ export function TVSettingsScreen() {
                             <>
                                 <Divider />
                                 <SettingsRow
-                                    label="Media Player"
-                                    detail={mediaPlayer === ""
-                                        ? "Not configured — click to choose"
-                                        : `${mediaPlayer === "mpc-hc" ? "MPC-HC" : mediaPlayer === "mpv" ? "mpv" : mediaPlayer === "other" ? "Other player" : "VLC"}${mediaPlayerPaths[mediaPlayer as "vlc" | "mpc-hc" | "mpv" | "other"] ? ` — ${mediaPlayerPaths[mediaPlayer as "vlc" | "mpc-hc" | "mpv" | "other"]}` : ""}`}
-                                    icon="film-outline"
-                                    onPress={() => setPlayerSheetOpen(open => !open)}
-                                    showChevron
-                                />
-                                <Divider />
-                                {playerSheetOpen ? (
-                                    <>
-                                        {([
-                                            { kind: "vlc", label: "VLC" },
-                                            { kind: "mpc-hc", label: "MPC-HC" },
-                                            { kind: "mpv", label: "mpv" },
-                                            { kind: "other", label: "Other" },
-                                        ] as const).map(option => {
-                                            const selected = mediaPlayer === option.kind
-                                            const path = mediaPlayerPaths[option.kind] ?? detectedPlayers[option.kind] ?? ""
-                                            const detail = selected
-                                                ? option.kind === "other"
-                                                    ? "No tracking: progress and resume will not update, and the player may not open this stream"
-                                                    : path || "Choose the player's location"
-                                                : path
-                                                    ? `Detected: ${path}`
-                                                    : "Not installed / not chosen"
-                                            return (
-                                                <React.Fragment key={option.kind}>
-                                                    <SettingsRow
-                                                        label={`${selected ? "● " : "○ "}${option.label}`}
-                                                        detail={detail}
-                                                        icon={option.kind === "other" ? "ellipsis-horizontal-circle-outline" : "film-outline"}
-                                                        onPress={() => {
-                                                            void chooseMediaPlayer(option.kind)
-                                                            setPlayerSheetOpen(false)
-                                                        }}
-                                                        showChevron
-                                                    />
-                                                    <Divider />
-                                                </React.Fragment>
-                                            )
-                                        })}
-                                    </>
-                                ) : null}
-                                <SettingsRow
                                     label="Player Diagnostics"
                                     detail="Versions, GPU and log information for this machine"
                                     icon="pulse-outline"
@@ -497,23 +452,77 @@ export function TVSettingsScreen() {
                     </SectionCard>
 
                     <SectionCard title="Media Player">
-                        <SettingsRow
-                            ref={playerRef}
-                            label="Media Player"
-                            detail={externalPlayerLabel}
-                            icon="play-circle-outline"
-                            onPress={() => setPlayerPickerOpen(true)}
-                        />
-                        {externalPlayerLabel !== "Built-in player" && <Divider />}
-                        {externalPlayerLabel !== "Built-in player" && <SettingsRow
-                            label={testingPlayer ? "Sending Test Clip…" : "Test External Player"}
-                            detail="Hands a short sample video to the chosen app"
-                            icon="flash-outline"
-                            disabled={testingPlayer}
-                            onPress={testExternalPlayer}
-                            trailing={testingPlayer ? <ActivityIndicator size="small" color="white" /> : undefined}
-                            showChevron={false}
-                        />}
+                        {isDesktopWeb ? (
+                            <>
+                                <SettingsRow
+                                    ref={playerRef}
+                                    label="Media Player"
+                                    detail={mediaPlayer === ""
+                                        ? "Not configured — click to choose"
+                                        : `${mediaPlayer === "mpc-hc" ? "MPC-HC" : mediaPlayer === "mpv" ? "mpv" : mediaPlayer === "other" ? "Other player" : "VLC"}${mediaPlayerPaths[mediaPlayer as "vlc" | "mpc-hc" | "mpv" | "other"] ? ` — ${mediaPlayerPaths[mediaPlayer as "vlc" | "mpc-hc" | "mpv" | "other"]}` : ""}`}
+                                    icon="play-circle-outline"
+                                    preferred
+                                    onPress={() => setPlayerSheetOpen(open => !open)}
+                                    showChevron
+                                />
+                                {playerSheetOpen ? (
+                                    <>
+                                        <Divider />
+                                        {([
+                                            { kind: "vlc", label: "VLC" },
+                                            { kind: "mpc-hc", label: "MPC-HC" },
+                                            { kind: "mpv", label: "mpv" },
+                                            { kind: "other", label: "Other" },
+                                        ] as const).map(option => {
+                                            const selected = mediaPlayer === option.kind
+                                            const path = mediaPlayerPaths[option.kind] ?? detectedPlayers[option.kind] ?? ""
+                                            const detail = selected
+                                                ? option.kind === "other"
+                                                    ? "No tracking: progress and resume will not update, and the player may not open this stream"
+                                                    : path || "Choose the player's location"
+                                                : path
+                                                    ? `Detected: ${path}`
+                                                    : "Not installed / not chosen"
+                                            return (
+                                                <React.Fragment key={option.kind}>
+                                                    <SettingsRow
+                                                        label={`${selected ? "● " : "○ "}${option.label}`}
+                                                        detail={detail}
+                                                        icon={option.kind === "other" ? "ellipsis-horizontal-circle-outline" : "film-outline"}
+                                                        onPress={() => {
+                                                            void chooseMediaPlayer(option.kind)
+                                                            setPlayerSheetOpen(false)
+                                                        }}
+                                                        showChevron
+                                                    />
+                                                    <Divider />
+                                                </React.Fragment>
+                                            )
+                                        })}
+                                    </>
+                                ) : null}
+                            </>
+                        ) : (
+                            <>
+                                <SettingsRow
+                                    ref={playerRef}
+                                    label="Media Player"
+                                    detail={externalPlayerLabel}
+                                    icon="play-circle-outline"
+                                    onPress={() => setPlayerPickerOpen(true)}
+                                />
+                                {externalPlayerLabel !== "Built-in player" && <Divider />}
+                                {externalPlayerLabel !== "Built-in player" && <SettingsRow
+                                    label={testingPlayer ? "Sending Test Clip…" : "Test External Player"}
+                                    detail="Hands a short sample video to the chosen app"
+                                    icon="flash-outline"
+                                    disabled={testingPlayer}
+                                    onPress={testExternalPlayer}
+                                    trailing={testingPlayer ? <ActivityIndicator size="small" color="white" /> : undefined}
+                                    showChevron={false}
+                                />}
+                            </>
+                        )}
                     </SectionCard>
 
                 </View>
