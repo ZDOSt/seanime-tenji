@@ -333,6 +333,10 @@ export function DesktopMpvPlayer({ onFatal, onRequestExternal }: { onFatal?: (me
                         player={player}
                         style={{ position: "absolute", inset: 0, width: "100%", height: "100%" } as any}
                         fit="contain"
+                        frameTransport="auto"
+                        presentationMode="canvas"
+                        lowLatency
+                        overlayStyle={{ pointerEvents: "auto", zIndex: "auto" } as any}
                     />
                 ) : (
                     <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
