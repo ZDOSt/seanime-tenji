@@ -3,7 +3,7 @@ import { DesktopMpvPlayer } from "@/components/desktop/desktop-mpv-player"
 import { DESKTOP } from "@/components/desktop/desktop-theme"
 import { useGetContinuityWatchHistoryItem, useUpdateContinuityWatchHistoryItem } from "@/api/hooks/continuity.hooks"
 import { choosePlaybackEngine } from "@/lib/player/engine-choice"
-import { getPlayerPreferences } from "@/lib/player/player-preferences"
+import { getExternalPlayerPreference, getPlayerPreferences } from "@/lib/player/player-preferences"
 import { nextEpisodeIntent, nextEpisodeNumberAfter } from "@/lib/player/next-episode-intent"
 import { isReportableProgress, shouldReportProgress } from "@/lib/player/progress-reporter"
 import { useActivePlaybackSource } from "@/lib/player/session"
@@ -104,7 +104,7 @@ export function DesktopPlayer() {
         setExternalState("launching")
         setExternalError(null)
         setExternalEnded(false)
-        const result = await desktop.openExternalPlayer({ url: source.url, headers, startAt: resumeAt, player: getPlayerPreferences().externalPlayer } as any)
+        const result = await desktop.openExternalPlayer({ url: source.url, headers, startAt: resumeAt, ...getExternalPlayerPreference() } as any)
         if (result?.ok) setExternalState("started")
         else {
             setExternalState("failed")

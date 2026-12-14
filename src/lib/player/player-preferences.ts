@@ -65,7 +65,9 @@ export type PlayerPreferences = {
      */
     desktopPlayerMode: "embedded" | "external"
     /** Which external player the desktop app hands streams to when external playback is chosen. */
-    externalPlayer: "mpv" | "vlc"
+    externalPlayer: "mpv" | "vlc" | "default" | "custom"
+    /** Chosen executable when externalPlayer === "custom". */
+    externalPlayerPath: string
 }
 
 const DEFAULTS: PlayerPreferences = {
@@ -93,10 +95,12 @@ const DEFAULTS: PlayerPreferences = {
     showStats: false,
     desktopPlayerMode: "embedded",
     externalPlayer: "mpv",
+    externalPlayerPath: "",
 }
 
-export function getExternalPlayerPreference(): "mpv" | "vlc" {
-    return getPlayerPreferences().externalPlayer === "vlc" ? "vlc" : "mpv"
+export function getExternalPlayerPreference(): { player: "mpv" | "vlc" | "default" | "custom", executable?: string } {
+    const prefs = getPlayerPreferences()
+    return { player: prefs.externalPlayer, executable: prefs.externalPlayerPath || undefined }
 }
 
 const STORAGE_KEY = "player-prefs"

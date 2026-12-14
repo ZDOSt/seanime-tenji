@@ -199,6 +199,7 @@ export function TVSettingsScreen() {
     const [playerPickerOpen, setPlayerPickerOpen] = React.useState(false)
     const [testingPlayer, setTestingPlayer] = React.useState(false)
     const [externalAppName, setExternalAppName] = React.useState(getPlayerPreferences().externalPlayer)
+    const [externalAppPath, setExternalAppPath] = React.useState(getPlayerPreferences().externalPlayerPath)
     const [externalPlayerLabel, setExternalPlayerLabel] = React.useState(() =>
         playerLabel(getPlayerPreferences().externalPlayerTemplate),
     )
@@ -410,11 +411,26 @@ export function TVSettingsScreen() {
                                 <Divider />
                                 <SettingsRow
                                     label="External Player"
-                                    detail={externalAppName === "vlc" ? "VLC" : "Bundled mpv"}
+                                    detail={externalAppName === "vlc"
+                                        ? "VLC"
+                                        : externalAppName === "default"
+                                            ? "Windows default player"
+                                            : externalAppName === "custom"
+                                                ? (externalAppPath ? externalAppPath.split(/[\\/]/).pop() ?? "Chosen player" : "Choose a player…")
+                                                : "Bundled mpv"}
                                     icon="film-outline"
-                                    onPress={() => {
-                                        const next = getPlayerPreferences().externalPlayer === "vlc" ? "mpv" : "vlc"
-                                        setPlayerPreferences({ externalPlayer: next })
+                                    onPress={async () => {
+                                        const order: Array<"mpv" | "vlc" | "default" | "custom"> = ["mpv", "vlc", "default", "custom"]
+                                        const next = order[(order.indexOf(getPlayerPreferences().externalPlayer) + 1) % order.length]
+                                        if (next === "custom") {
+                                            const desktop = (window as any).seanimeDesktop as { chooseExecutable?: () => Promise<{ ok?: boolean, path?: string }> } | undefined
+                                            const chosen = await desktop?.chooseExecutable?.()
+                                            if (!chosen?.ok || !chosen.path) return
+                                            setPlayerPreferences({ externalPlayer: "custom", externalPlayerPath: chosen.path })
+                                            setExternalAppPath(chosen.path)
+                                        } else {
+                                            setPlayerPreferences({ externalPlayer: next })
+                                        }
                                         setExternalAppName(next)
                                     }}
                                     showChevron

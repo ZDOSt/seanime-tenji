@@ -338,7 +338,7 @@ export function DesktopMpvPlayer({ onFatal, onRequestExternal }: { onFatal?: (me
                                         const headers = source.headers && Object.keys(source.headers).length
                                             ? Object.entries(source.headers).map(([key, value]) => `${key}: ${value}`).join(",")
                                             : undefined
-                                        void desktop.openExternalPlayer?.({ url: source.url, headers, player: (window as any).seanimeDesktop ? getExternalPlayerPreference() : "mpv" } as any)
+                                        void desktop.openExternalPlayer?.({ url: source.url, headers, ...getExternalPlayerPreference() } as any)
                                     }}
                                     style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}
                                 >
