@@ -60,14 +60,12 @@ export type PlayerPreferences = {
     /** Whether to show live playback diagnostics over the video. */
     showStats: boolean
     /**
-     * Desktop build only: play in the app with the embedded mpv player (Tenji's behaviour) or hand streams to an
-     * external player by default. The in-app player is the default; external playback is opt-in.
+     * Desktop build only: which external player receives streams. The desktop app ships no player; an empty value
+     * means none has been chosen yet and playback asks the user to configure one.
      */
-    desktopPlayerMode: "embedded" | "external"
-    /** Which external player the desktop app hands streams to when external playback is chosen. */
-    externalPlayer: "mpv" | "vlc" | "default" | "custom"
-    /** Chosen executable when externalPlayer === "custom". */
-    externalPlayerPath: string
+    mediaPlayer: "" | "vlc" | "mpc-hc" | "mpv" | "other"
+    /** Executable chosen for each media player option. */
+    mediaPlayerPaths: Partial<Record<"vlc" | "mpc-hc" | "mpv" | "other", string>>
 }
 
 const DEFAULTS: PlayerPreferences = {
@@ -93,14 +91,8 @@ const DEFAULTS: PlayerPreferences = {
     externalPlayerTemplate: null,
     androidVideoOutput: Platform.isTV ? "gpu" : "gpu-next",
     showStats: false,
-    desktopPlayerMode: "embedded",
-    externalPlayer: "mpv",
-    externalPlayerPath: "",
-}
-
-export function getExternalPlayerPreference(): { player: "mpv" | "vlc" | "default" | "custom", executable?: string } {
-    const prefs = getPlayerPreferences()
-    return { player: prefs.externalPlayer, executable: prefs.externalPlayerPath || undefined }
+    mediaPlayer: "",
+    mediaPlayerPaths: {},
 }
 
 const STORAGE_KEY = "player-prefs"

@@ -1,5 +1,6 @@
 import { DESKTOP } from "@/components/desktop/desktop-theme"
 import { isDesktopWeb } from "@/lib/desktop-platform"
+import { getPlayerPreferences } from "@/lib/player/player-preferences"
 import { router } from "expo-router"
 import * as React from "react"
 import { Pressable, ScrollView, Text, View } from "react-native"
@@ -25,7 +26,7 @@ export default function DiagnosticsScreen() {
         { label: "Electron / Chrome", value: `${data.versions?.electron ?? "?"} / ${data.versions?.chrome ?? "?"}` },
         { label: "Platform", value: `${data.platform ?? "?"} ${data.arch ?? ""}` },
         { label: "GPU acceleration", value: data.gpu ? Object.entries(data.gpu).map(([key, value]) => `${key}: ${value}`).join(", ") : "unavailable" },
-        { label: "Bundled mpv", value: `${data.mpv?.present ? "found" : "missing"} — ${data.mpv?.path ?? ""}` },
+        { label: "Media player", value: `${getPlayerPreferences().mediaPlayer || "not configured"} — ${getPlayerPreferences().mediaPlayerPaths?.[getPlayerPreferences().mediaPlayer as "vlc" | "mpc-hc" | "mpv" | "other"] ?? ""}` },
         { label: "Logs", value: `${data.logDir ?? ""}\n${(data.logFiles ?? []).join(", ") || "(none yet)"}` },
     ] : [{ label: "Loading…", value: "" }]
 

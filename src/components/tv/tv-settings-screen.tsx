@@ -188,7 +188,28 @@ function Divider() {
 }
 
 export function TVSettingsScreen() {
-    const [desktopPlayerMode, setDesktopPlayerMode] = React.useState(getPlayerPreferences().desktopPlayerMode)
+    const [mediaPlayer, setMediaPlayer] = React.useState(getPlayerPreferences().mediaPlayer)
+    const [mediaPlayerPaths, setMediaPlayerPaths] = React.useState(getPlayerPreferences().mediaPlayerPaths)
+    const [detectedPlayers, setDetectedPlayers] = React.useState<Record<string, string | null>>({})
+    React.useEffect(() => {
+        void ((window as any).seanimeDesktop as { detectPlayers?: () => Promise<{ ok?: boolean, found?: Record<string, string | null> }> } | undefined)
+            ?.detectPlayers?.()
+            .then(result => { if (result?.ok && result.found) setDetectedPlayers(result.found) })
+            .catch(() => {})
+    }, [])
+    const chooseMediaPlayer = React.useCallback(async (kind: "vlc" | "mpc-hc" | "mpv" | "other") => {
+        let path = mediaPlayerPaths[kind] ?? detectedPlayers[kind] ?? ""
+        if (!path) {
+            const desktop = (window as any).seanimeDesktop as { chooseExecutable?: () => Promise<{ ok?: boolean, path?: string }> } | undefined
+            const chosen = await desktop?.chooseExecutable?.()
+            if (!chosen?.ok || !chosen.path) return
+            path = chosen.path
+        }
+        const nextPaths = { ...mediaPlayerPaths, [kind]: path }
+        setPlayerPreferences({ mediaPlayer: kind, mediaPlayerPaths: nextPaths })
+        setMediaPlayer(kind)
+        setMediaPlayerPaths(nextPaths)
+    }, [mediaPlayerPaths, detectedPlayers])
     const serverUrl = useServerUrl()
     const viewer = useCurrentUser()?.viewer
     const connection = useServerConnectionState()
@@ -198,9 +219,6 @@ export function TVSettingsScreen() {
     const [checkingRelease, setCheckingRelease] = React.useState(false)
     const [playerPickerOpen, setPlayerPickerOpen] = React.useState(false)
     const [testingPlayer, setTestingPlayer] = React.useState(false)
-    const [externalAppName, setExternalAppName] = React.useState(getPlayerPreferences().externalPlayer)
-    const [externalAppPath, setExternalAppPath] = React.useState(getPlayerPreferences().externalPlayerPath)
-    const [showStats, setShowStats] = React.useState(getPlayerPreferences().showStats)
     const [externalPlayerLabel, setExternalPlayerLabel] = React.useState(() =>
         playerLabel(getPlayerPreferences().externalPlayerTemplate),
     )
@@ -398,86 +416,51 @@ export function TVSettingsScreen() {
                         {isDesktopWeb && (
                             <>
                                 <Divider />
+                                {([
+                                    { kind: "vlc", label: "VLC" },
+                                    { kind: "mpc-hc", label: "MPC-HC" },
+                                    { kind: "mpv", label: "mpv" },
+                                    { kind: "other", label: "Other" },
+                                ] as const).map(option => {
+                                    const selected = mediaPlayer === option.kind
+                                    const path = mediaPlayerPaths[option.kind] ?? detectedPlayers[option.kind] ?? ""
+                                    const detail = selected
+                                        ? option.kind === "other"
+                                            ? "No tracking: progress and resume will not update, and the player may not open this stream"
+                                            : path || "Choose the player's location"
+                                        : path
+                                            ? `Detected: ${path}`
+                                            : "Not installed / not chosen"
+                                    return (
+                                        <React.Fragment key={option.kind}>
+                                            <SettingsRow
+                                                label={`${selected ? "● " : "○ "}${option.label}`}
+                                                detail={detail}
+                                                icon={option.kind === "other" ? "ellipsis-horizontal-circle-outline" : "film-outline"}
+                                                onPress={() => void chooseMediaPlayer(option.kind)}
+                                                showChevron
+                                            />
+                                            <Divider />
+                                        </React.Fragment>
+                                    )
+                                })}
+                                {mediaPlayer === "other" ? (
+                                    <>
+                                        <SettingsRow
+                                            label="⚠ Other player: tracking disabled"
+                                            detail="Continue Watching and resume cannot update with an unsupported player"
+                                            icon="alert-circle-outline"
+                                            onPress={() => {}}
+                                            showChevron={false}
+                                        />
+                                        <Divider />
+                                    </>
+                                ) : null}
                                 <SettingsRow
-                                    label="Playback Engine"
-                                    detail={desktopPlayerMode === "external" ? "External player by default" : "In-app embedded mpv (default)"}
-                                    icon="play-circle-outline"
-                                    onPress={() => {
-                                        const next = desktopPlayerMode === "external" ? "embedded" : "external"
-                                        setPlayerPreferences({ desktopPlayerMode: next })
-                                        setDesktopPlayerMode(next)
-                                    }}
-                                    showChevron
-                                />
-                                <Divider />
-                                <SettingsRow
-                                    label="Playback Stats"
-                                    detail={showStats ? "Overlay shown during playback" : "Show resolution, state and dropped frames"}
-                                    icon="speedometer-outline"
-                                    onPress={() => {
-                                        const next = !getPlayerPreferences().showStats
-                                        setPlayerPreferences({ showStats: next })
-                                        setShowStats(next)
-                                    }}
-                                    showChevron
-                                />
-                                <Divider />
-                                <SettingsRow
-                                    label="External Player"
-                                    detail={externalAppName === "vlc"
-                                        ? "VLC"
-                                        : externalAppName === "default"
-                                            ? "Windows default player"
-                                            : externalAppName === "custom"
-                                                ? (externalAppPath ? externalAppPath.split(/[\\/]/).pop() ?? "Chosen player" : "Choose a player…")
-                                                : "Bundled mpv"}
-                                    icon="film-outline"
-                                    onPress={async () => {
-                                        const order: Array<"mpv" | "vlc" | "default" | "custom"> = ["mpv", "vlc", "default", "custom"]
-                                        const next = order[(order.indexOf(getPlayerPreferences().externalPlayer) + 1) % order.length]
-                                        if (next === "custom") {
-                                            const desktop = (window as any).seanimeDesktop as { chooseExecutable?: () => Promise<{ ok?: boolean, path?: string }> } | undefined
-                                            const chosen = await desktop?.chooseExecutable?.()
-                                            if (!chosen?.ok || !chosen.path) return
-                                            setPlayerPreferences({ externalPlayer: "custom", externalPlayerPath: chosen.path })
-                                            setExternalAppPath(chosen.path)
-                                        } else {
-                                            setPlayerPreferences({ externalPlayer: next })
-                                        }
-                                        setExternalAppName(next)
-                                    }}
-                                    showChevron
-                                />
-                                <Divider />
-                                <SettingsRow
-                                    label="Playback Diagnostics"
-                                    detail="GPU, mpv and log information for this machine"
+                                    label="Player Diagnostics"
+                                    detail="Versions, GPU and log information for this machine"
                                     icon="pulse-outline"
                                     onPress={() => router.push("/diagnostics")}
-                                    showChevron
-                                />
-                                <Divider />
-                                <SettingsRow
-                                    label="Playback Test"
-                                    detail="Play a short H.264 sample with the built-in player"
-                                    icon="play-circle-outline"
-                                    onPress={() => router.push("/video-test")}
-                                    showChevron
-                                />
-                                <Divider />
-                                <SettingsRow
-                                    label="Playback Test (HLS)"
-                                    detail="Play an HLS stream (hls.js) with the built-in player"
-                                    icon="radio-outline"
-                                    onPress={() => router.push({ pathname: "/video-test", params: { url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8", title: "HLS playback test" } })}
-                                    showChevron
-                                />
-                                <Divider />
-                                <SettingsRow
-                                    label="Playback Test (subtitles)"
-                                    detail="HLS stream with subtitle tracks (caption menu)"
-                                    icon="text-outline"
-                                    onPress={() => router.push({ pathname: "/video-test", params: { url: "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8", title: "HLS subtitles test" } })}
                                     showChevron
                                 />
                             </>
