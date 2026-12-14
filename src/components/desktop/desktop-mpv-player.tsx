@@ -23,25 +23,31 @@ const controlButtonStyle = {
     backgroundColor: "rgba(255,255,255,0.12)",
 } as const
 
+// Stable identities: useMpvPrismPlayer re-runs (and destroys/recreates the player) whenever the `mpv` object identity
+// changes, so the config must never be an inline literal.
+const DESKTOP_MPV_CONFIG = {
+    options: {
+        // Same baseline Denshi's reference player uses for this engine.
+        "keep-open": "yes",
+        "hwdec": "auto-safe",
+    },
+    observe: [
+        "chapter-list",
+        "hwdec-current",
+        "video-bitrate",
+        "audio-bitrate",
+        "estimated-vf-fps",
+        "display-fps",
+    ],
+} as const
+const DESKTOP_MPV_PLAYER_ID = "seanime-desktop-active"
+
 export function DesktopMpvPlayer({ onFatal, onRequestExternal }: { onFatal?: (message: string) => void, onRequestExternal?: () => void } = {}) {
     const source = useActivePlaybackSource()
     const player = useMpvPrismPlayer({
+        playerId: DESKTOP_MPV_PLAYER_ID,
         destroyOnUnmount: true,
-        mpv: {
-            options: {
-                // Same baseline Denshi's reference player uses for this engine.
-                "keep-open": "yes",
-                "hwdec": "auto-safe",
-            },
-            observe: [
-                "chapter-list",
-                "hwdec-current",
-                "video-bitrate",
-                "audio-bitrate",
-                "estimated-vf-fps",
-                "display-fps",
-            ],
-        },
+        mpv: DESKTOP_MPV_CONFIG as any,
     })
     const [position, setPosition] = React.useState(0)
     const [duration, setDuration] = React.useState(0)
@@ -65,12 +71,12 @@ export function DesktopMpvPlayer({ onFatal, onRequestExternal }: { onFatal?: (me
         const onRejection = (event: PromiseRejectionEvent) => {
             const message = describe(event.reason)
             void desktopLog?.log?.("rejection", message)
-            if (/mpv-prism/i.test(message)) setError(message)
+            if (/mpv-prism/i.test(message) && !/has been destroyed/i.test(message)) setError(message)
         }
         const onError = (event: ErrorEvent) => {
             const message = `${event.message} (${event.filename}:${event.lineno})`
             void desktopLog?.log?.("error", message)
-            if (/mpv-prism/i.test(message)) setError(message)
+            if (/mpv-prism/i.test(message) && !/has been destroyed/i.test(message)) setError(message)
         }
         window.addEventListener("unhandledrejection", onRejection)
         window.addEventListener("error", onError)
@@ -136,7 +142,9 @@ export function DesktopMpvPlayer({ onFatal, onRequestExternal }: { onFatal?: (me
                 await player.load(source.url)
                 await player.play()
             } catch (e) {
-                setError(e instanceof Error ? e.message : String(e))
+                const message = e instanceof Error ? e.message : String(e)
+                void (window as any).seanimeDesktop?.log?.("load-error", message)
+                if (!/has been destroyed/i.test(message)) setError(message)
             }
         })()
     }, [player, source?.id, source?.url])
