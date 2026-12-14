@@ -3,6 +3,7 @@ import { ExternalPlayerPickerSheet } from "@/components/features/player/external
 import { TVConfirmDrawer } from "@/components/tv/tv-confirm-drawer"
 import { usePreferredFocus, useTVFocus } from "@/components/tv/tv-focus"
 import { TV, tvSize } from "@/components/tv/tv-scale"
+import { isDesktopWeb } from "@/lib/desktop-platform"
 import { useServerConnectionState } from "@/lib/offline"
 import { checkForAppReleaseUpdateManually } from "@/lib/app-release-updates"
 import { checkForOtaUpdateManually, getOtaVersionInfo } from "@/lib/ota/updates"
@@ -383,7 +384,7 @@ export function TVSettingsScreen() {
                         <Divider />
                         <SettingsRow
                             label={checkingRelease ? "Checking for Update…" : "Check New Release"}
-                            detail="Looks for a newer APK on our release feed"
+                            detail={isDesktopWeb ? "Looks for a newer installer on our release feed" : "Looks for a newer APK on our release feed"}
                             icon="reload-circle-outline"
                             disabled={checkingRelease}
                             onPress={checkRelease}
