@@ -39,6 +39,28 @@ export function DesktopMpvPlayer() {
     const [timedOut, setTimedOut] = React.useState(false)
     const desktop = typeof window !== "undefined" ? (window as any).seanimeDesktop as { openLogs?: () => Promise<unknown>; toggleFullscreen?: () => Promise<unknown>; setKeepAwake?: (keepAwake: boolean) => Promise<unknown> } | undefined : undefined
 
+    // Surface every renderer failure in the shell log and show the real mpv-prism error instead of a generic one.
+    React.useEffect(() => {
+        const desktopLog = (window as any).seanimeDesktop as { log?: (level: string, message: string) => Promise<unknown> } | undefined
+        const describe = (value: unknown) => value instanceof Error ? `${value.message}\n${value.stack ?? ""}` : String(value)
+        const onRejection = (event: PromiseRejectionEvent) => {
+            const message = describe(event.reason)
+            void desktopLog?.log?.("rejection", message)
+            if (/mpv-prism/i.test(message)) setError(message)
+        }
+        const onError = (event: ErrorEvent) => {
+            const message = `${event.message} (${event.filename}:${event.lineno})`
+            void desktopLog?.log?.("error", message)
+            if (/mpv-prism/i.test(message)) setError(message)
+        }
+        window.addEventListener("unhandledrejection", onRejection)
+        window.addEventListener("error", onError)
+        return () => {
+            window.removeEventListener("unhandledrejection", onRejection)
+            window.removeEventListener("error", onError)
+        }
+    }, [])
+
     // Watching a video should keep the display awake; the shell owns the powerSaveBlocker.
     React.useEffect(() => {
         if (!desktop?.setKeepAwake) return
@@ -71,6 +93,7 @@ export function DesktopMpvPlayer() {
                 }
                 chaptersLoaded.current = false
                 setChapters([])
+                void (window as any).seanimeDesktop?.log?.("player", `loading ${source.url}`)
                 await player.load(source.url)
                 await player.play()
             } catch (e) {
