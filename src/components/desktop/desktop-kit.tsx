@@ -199,8 +199,29 @@ export function DesktopRow({ rowKey, children }: { rowKey: string; children: Rea
 }
 
 export function DesktopCardStrip({ children }: { children: React.ReactNode }) {
+    const scrollRef = React.useRef<any>(null)
+
+    // A horizontal list on a desktop is a contradiction for a mouse wheel: the wheel scrolls the page vertically and
+    // the row never moves. Translate vertical wheel input into horizontal scrolling while the pointer is over the row.
+    React.useEffect(() => {
+        const node: HTMLElement | null = scrollRef.current?.getScrollableNode?.() ?? null
+        if (!node) return
+        const onWheel = (event: WheelEvent) => {
+            if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+            const maxScroll = node.scrollWidth - node.clientWidth
+            if (maxScroll <= 0) return
+            const next = Math.max(0, Math.min(maxScroll, node.scrollLeft + event.deltaY))
+            if (next === node.scrollLeft) return
+            event.preventDefault()
+            node.scrollLeft = next
+        }
+        node.addEventListener("wheel", onWheel, { passive: false })
+        return () => node.removeEventListener("wheel", onWheel)
+    }, [])
+
     return (
         <ScrollView
+            ref={scrollRef}
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ paddingHorizontal: DESKTOP.gutter, gap: 16 }}
