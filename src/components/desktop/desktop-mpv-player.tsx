@@ -110,10 +110,20 @@ export function DesktopMpvPlayer({ onFatal, onRequestExternal }: { onFatal?: (me
     })
     useMpvPrismEvent(player, "duration", event => setDuration(event.duration ?? 0))
     useMpvPrismEvent(player, "paused", event => setPaused(event.paused ?? true))
-    useMpvPrismEvent(player, "error", event => setError(event.message ?? "Playback failed"))
+    useMpvPrismEvent(player, "error", event => {
+        const message = event.message ?? "Playback failed"
+        // "player has been destroyed" is lifecycle noise from a replaced instance, not a playback failure.
+        if (/has been destroyed/i.test(message)) {
+            void (window as any).seanimeDesktop?.log?.("lifecycle", message)
+            return
+        }
+        void (window as any).seanimeDesktop?.log?.("player-error", message)
+        setError(message)
+    })
 
     React.useEffect(() => {
         if (!player || !source?.url || loadedRef.current === source.id) return
+        void (window as any).seanimeDesktop?.log?.("player", `creating player for ${source.id}`)
         loadedRef.current = source.id
         void (async () => {
             try {
