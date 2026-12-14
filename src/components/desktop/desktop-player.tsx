@@ -16,7 +16,7 @@ type DesktopBridge = {
     closePlayer?: () => Promise<unknown>
     onPlayerEvent?: (callback: (event: { position?: number, duration?: number, paused?: boolean, ended?: boolean, tracking?: boolean, mode?: string }) => void) => () => void
     log?: (level: string, message: string) => Promise<unknown>
-    getTracks?: () => Promise<{ ok: boolean, supported: boolean, reason?: string, audio?: DesktopTrack[], subtitles?: DesktopTrack[] }>
+    getTracks?: () => Promise<{ ok: boolean, supported: boolean, switching?: boolean, reason?: string, audio?: DesktopTrack[], subtitles?: DesktopTrack[] }>
     setTrack?: (kind: "audio" | "sub", id: number | null) => Promise<{ ok: boolean, error?: string }>
 }
 
@@ -50,8 +50,8 @@ export function DesktopPlayer() {
     const [tracking, setTracking] = React.useState<"pending" | "on" | "off">("pending")
     const [trackingMode, setTrackingMode] = React.useState<string | null>(null)
     const [ended, setEnded] = React.useState(false)
-    const [tracks, setTracks] = React.useState<{ supported: boolean, reason?: string, audio: DesktopTrack[], subtitles: DesktopTrack[] }>({ supported: false, audio: [], subtitles: [] })
-    const [trackMenu, setTrackMenu] = React.useState<"audio" | "sub" | null>(null)
+    const [tracks, setTracks] = React.useState<{ supported: boolean, switching: boolean, reason?: string, audio: DesktopTrack[], subtitles: DesktopTrack[] }>({ supported: false, switching: false, audio: [], subtitles: [] })
+    const [trackMenu, setTrackMenu] = React.useState<"language" | null>(null)
     const progress = React.useRef({ position: 0, duration: 0, lastReport: 0 })
 
     const resumeAt = React.useMemo(() => {
@@ -77,6 +77,7 @@ export function DesktopPlayer() {
         if (!result) return
         setTracks({
             supported: Boolean(result.supported),
+            switching: result.switching !== false,
             reason: result.reason,
             audio: result.audio ?? [],
             subtitles: result.subtitles ?? [],
@@ -97,9 +98,10 @@ export function DesktopPlayer() {
 
     const chooseTrack = React.useCallback(async (kind: "audio" | "sub", id: number | null) => {
         setTrackMenu(null)
+        if (!tracks.switching) return
         await desktop?.setTrack?.(kind, id)
         setTimeout(() => void refreshTracks(), 500)
-    }, [desktop, refreshTracks])
+    }, [desktop, refreshTracks, tracks.switching])
 
     const openExternal = React.useCallback(async () => {
         if (!source?.url || !configured || !executable) return
@@ -218,29 +220,35 @@ export function DesktopPlayer() {
                             : "Track selection depends on your player."}
             </Text>
             {tracks.supported ? (
-                <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
-                    <Pressable accessibilityRole="button" onPress={() => setTrackMenu(trackMenu === "audio" ? null : "audio")} style={{ paddingHorizontal: 16, paddingVertical: 9, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
-                        <Text style={{ color: "#fff", fontWeight: "700" }}>{`Audio${tracks.audio.find(track => track.selected) ? `: ${tracks.audio.find(track => track.selected)?.label}` : ""}`}</Text>
-                    </Pressable>
-                    <Pressable accessibilityRole="button" onPress={() => setTrackMenu(trackMenu === "sub" ? null : "sub")} style={{ paddingHorizontal: 16, paddingVertical: 9, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
-                        <Text style={{ color: "#fff", fontWeight: "700" }}>{`Subtitles${tracks.subtitles.find(track => track.selected) ? `: ${tracks.subtitles.find(track => track.selected)?.label}` : ": off"}`}</Text>
-                    </Pressable>
-                </View>
+                <Pressable accessibilityRole="button" onPress={() => setTrackMenu(trackMenu ? null : "language")} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
+                    <Text style={{ color: "#fff", fontWeight: "700" }}>
+                        {`Language${tracks.audio.find(track => track.selected) ? `: ${tracks.audio.find(track => track.selected)?.label}` : ""}`}
+                    </Text>
+                </Pressable>
             ) : null}
             {trackMenu ? (
-                <View style={{ position: "absolute", left: 40, right: 40, bottom: 90, borderRadius: 12, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)", backgroundColor: "#141416", paddingVertical: 8, maxWidth: 720, alignSelf: "center", width: "100%" }}>
-                    {trackMenu === "sub" ? (
-                        <Pressable accessibilityRole="button" onPress={() => void chooseTrack("sub", null)} style={{ paddingHorizontal: 18, paddingVertical: 11 }}>
-                            <Text style={{ color: DESKTOP.text }}>Off</Text>
-                        </Pressable>
-                    ) : null}
-                    {(trackMenu === "audio" ? tracks.audio : tracks.subtitles).map(track => (
-                        <Pressable key={`${trackMenu}-${track.id}`} accessibilityRole="button" onPress={() => void chooseTrack(trackMenu, track.id)} style={{ paddingHorizontal: 18, paddingVertical: 11 }}>
+                <View style={{ position: "absolute", left: 40, right: 40, bottom: 90, borderRadius: 12, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)", backgroundColor: "#141416", paddingVertical: 8, maxWidth: 760, alignSelf: "center", width: "100%" }}>
+                    <Text style={{ color: DESKTOP.textMuted, fontSize: 12, fontWeight: "700", paddingHorizontal: 18, paddingTop: 8 }}>AUDIO</Text>
+                    {tracks.audio.map(track => (
+                        <Pressable key={`audio-${track.id}`} accessibilityRole="button" onPress={() => void chooseTrack("audio", track.id)} style={{ paddingHorizontal: 18, paddingVertical: 10 }}>
                             <Text style={{ color: track.selected ? DESKTOP.accent : DESKTOP.text }}>{`${track.label}${track.lang ? ` (${track.lang})` : ""}${track.selected ? "  ✓" : ""}`}</Text>
                         </Pressable>
                     ))}
-                    {(trackMenu === "audio" ? tracks.audio : tracks.subtitles).length === 0 ? (
-                        <Text style={{ color: DESKTOP.textMuted, paddingHorizontal: 18, paddingVertical: 11 }}>No tracks reported yet — try again in a moment.</Text>
+                    {tracks.audio.length === 0 ? <Text style={{ color: DESKTOP.textMuted, paddingHorizontal: 18, paddingVertical: 8 }}>No audio tracks reported yet.</Text> : null}
+                    <Text style={{ color: DESKTOP.textMuted, fontSize: 12, fontWeight: "700", paddingHorizontal: 18, paddingTop: 12 }}>SUBTITLES</Text>
+                    <Pressable accessibilityRole="button" onPress={() => void chooseTrack("sub", null)} style={{ paddingHorizontal: 18, paddingVertical: 10 }}>
+                        <Text style={{ color: !tracks.subtitles.some(track => track.selected) ? DESKTOP.accent : DESKTOP.text }}>{`Off${!tracks.subtitles.some(track => track.selected) ? "  ✓" : ""}`}</Text>
+                    </Pressable>
+                    {tracks.subtitles.map(track => (
+                        <Pressable key={`sub-${track.id}`} accessibilityRole="button" onPress={() => void chooseTrack("sub", track.id)} style={{ paddingHorizontal: 18, paddingVertical: 10 }}>
+                            <Text style={{ color: track.selected ? DESKTOP.accent : DESKTOP.text }}>{`${track.label}${track.lang ? ` (${track.lang})` : ""}${track.selected ? "  ✓" : ""}`}</Text>
+                        </Pressable>
+                    ))}
+                    {tracks.subtitles.length === 0 ? <Text style={{ color: DESKTOP.textMuted, paddingHorizontal: 18, paddingVertical: 8 }}>No subtitle tracks reported yet.</Text> : null}
+                    {!tracks.switching ? (
+                        <Text style={{ color: "#f0a35e", fontSize: 12, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 6 }}>
+                            {tracks.reason ?? "This player does not accept track changes from the app — use its own menu."}
+                        </Text>
                     ) : null}
                 </View>
             ) : null}
