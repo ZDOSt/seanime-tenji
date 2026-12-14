@@ -64,6 +64,8 @@ export type PlayerPreferences = {
      * external player by default. The in-app player is the default; external playback is opt-in.
      */
     desktopPlayerMode: "embedded" | "external"
+    /** Which external player the desktop app hands streams to when external playback is chosen. */
+    externalPlayer: "mpv" | "vlc"
 }
 
 const DEFAULTS: PlayerPreferences = {
@@ -90,6 +92,11 @@ const DEFAULTS: PlayerPreferences = {
     androidVideoOutput: Platform.isTV ? "gpu" : "gpu-next",
     showStats: false,
     desktopPlayerMode: "embedded",
+    externalPlayer: "mpv",
+}
+
+export function getExternalPlayerPreference(): "mpv" | "vlc" {
+    return getPlayerPreferences().externalPlayer === "vlc" ? "vlc" : "mpv"
 }
 
 const STORAGE_KEY = "player-prefs"

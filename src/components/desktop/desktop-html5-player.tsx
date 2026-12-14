@@ -1,6 +1,7 @@
 import { useHandleCurrentMediaContinuity, useUpdateContinuityWatchHistoryItem } from "@/api/hooks/continuity.hooks"
 import { DESKTOP } from "@/components/desktop/desktop-theme"
 import { isReportableProgress, shouldReportProgress } from "@/lib/player/progress-reporter"
+import { getExternalPlayerPreference } from "@/lib/player/player-preferences"
 import * as React from "react"
 import { ActivityIndicator, Pressable, Text, View } from "react-native"
 
@@ -310,7 +311,7 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
                         </Pressable>
                     ) : null}
                     {desktop?.openExternalPlayer ? (
-                        <Pressable accessibilityRole="button" onPress={() => void desktop.openExternalPlayer?.({ url })} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6, backgroundColor: "rgba(255,255,255,0.12)" }}>
+                        <Pressable accessibilityRole="button" onPress={() => void desktop.openExternalPlayer?.({ url, player: getExternalPlayerPreference() } as any)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6, backgroundColor: "rgba(255,255,255,0.12)" }}>
                             <Text style={{ color: "#fff", fontSize: 12, fontWeight: "700" }}>External</Text>
                         </Pressable>
                     ) : null}
@@ -334,7 +335,7 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
                         ) : null}
                         {desktop?.openExternalPlayer ? (
                             <Pressable accessibilityRole="button"
-                                onPress={() => void desktop.openExternalPlayer?.({ url })}
+                                onPress={() => void desktop.openExternalPlayer?.({ url, player: getExternalPlayerPreference() } as any)}
                                 style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}
                             >
                                 <Text style={{ color: "#fff", fontWeight: "700" }}>Open in mpv</Text>

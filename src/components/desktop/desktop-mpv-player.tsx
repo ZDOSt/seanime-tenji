@@ -3,6 +3,7 @@ import { animeEntryPlaybackIntentAtom, createAnimeEntryPlaybackIntent } from "@/
 import { DESKTOP } from "@/components/desktop/desktop-theme"
 import { chapterMarkers, parseMpvChapters, type MpvChapter } from "@/lib/player/mpv-chapters"
 import { isReportableProgress, shouldReportProgress } from "@/lib/player/progress-reporter"
+import { getExternalPlayerPreference } from "@/lib/player/player-preferences"
 import { nextEpisodeIntent, nextEpisodeNumberAfter } from "@/lib/player/next-episode-intent"
 import { mpvTrackPropertyValue, parseMpvTrackList, type MpvTrack } from "@/lib/player/mpv-tracks"
 import { useActivePlaybackSource } from "@/lib/player/session"
@@ -337,7 +338,7 @@ export function DesktopMpvPlayer({ onFatal, onRequestExternal }: { onFatal?: (me
                                         const headers = source.headers && Object.keys(source.headers).length
                                             ? Object.entries(source.headers).map(([key, value]) => `${key}: ${value}`).join(",")
                                             : undefined
-                                        void desktop.openExternalPlayer?.({ url: source.url, headers })
+                                        void desktop.openExternalPlayer?.({ url: source.url, headers, player: (window as any).seanimeDesktop ? getExternalPlayerPreference() : "mpv" } as any)
                                     }}
                                     style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}
                                 >

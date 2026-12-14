@@ -198,6 +198,7 @@ export function TVSettingsScreen() {
     const [checkingRelease, setCheckingRelease] = React.useState(false)
     const [playerPickerOpen, setPlayerPickerOpen] = React.useState(false)
     const [testingPlayer, setTestingPlayer] = React.useState(false)
+    const [externalAppName, setExternalAppName] = React.useState(getPlayerPreferences().externalPlayer)
     const [externalPlayerLabel, setExternalPlayerLabel] = React.useState(() =>
         playerLabel(getPlayerPreferences().externalPlayerTemplate),
     )
@@ -403,6 +404,18 @@ export function TVSettingsScreen() {
                                         const next = desktopPlayerMode === "external" ? "embedded" : "external"
                                         setPlayerPreferences({ desktopPlayerMode: next })
                                         setDesktopPlayerMode(next)
+                                    }}
+                                    showChevron
+                                />
+                                <Divider />
+                                <SettingsRow
+                                    label="External Player"
+                                    detail={externalAppName === "vlc" ? "VLC" : "Bundled mpv"}
+                                    icon="film-outline"
+                                    onPress={() => {
+                                        const next = getPlayerPreferences().externalPlayer === "vlc" ? "mpv" : "vlc"
+                                        setPlayerPreferences({ externalPlayer: next })
+                                        setExternalAppName(next)
                                     }}
                                     showChevron
                                 />

@@ -104,7 +104,7 @@ export function DesktopPlayer() {
         setExternalState("launching")
         setExternalError(null)
         setExternalEnded(false)
-        const result = await desktop.openExternalPlayer({ url: source.url, headers, startAt: resumeAt })
+        const result = await desktop.openExternalPlayer({ url: source.url, headers, startAt: resumeAt, player: getPlayerPreferences().externalPlayer } as any)
         if (result?.ok) setExternalState("started")
         else {
             setExternalState("failed")
