@@ -22,6 +22,12 @@ type DesktopBridge = {
 
 type DesktopTrack = { id: number, label: string, lang?: string, selected?: boolean }
 
+function trackLabel(tracks: DesktopTrack[], fallback = "—"): string {
+    const selected = tracks.find(track => track.selected)
+    if (!selected) return fallback
+    return selected.lang ? `${selected.label} (${selected.lang})` : selected.label
+}
+
 /**
  * The desktop app no longer ships a player. It launches the player chosen in Settings and watches it so Continue
  * Watching and resume keep working: mpv via its JSON IPC pipe, VLC via its HTTP interface, MPC-HC via its web
@@ -220,11 +226,14 @@ export function DesktopPlayer() {
                             : "Track selection depends on your player."}
             </Text>
             {tracks.supported ? (
-                <Pressable accessibilityRole="button" onPress={() => setTrackMenu(trackMenu ? null : "language")} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
-                    <Text style={{ color: "#fff", fontWeight: "700" }}>
-                        {`Language${tracks.audio.find(track => track.selected) ? `: ${tracks.audio.find(track => track.selected)?.label}` : ""}`}
+                <View style={{ alignItems: "center", gap: 6 }}>
+                    <Pressable accessibilityRole="button" onPress={() => setTrackMenu(trackMenu ? null : "language")} style={{ paddingHorizontal: 20, paddingVertical: 11, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
+                        <Text style={{ color: "#fff", fontWeight: "700" }}>Language</Text>
+                    </Pressable>
+                    <Text style={{ color: DESKTOP.textMuted, fontSize: 12 }}>
+                        {`Audio: ${trackLabel(tracks.audio)} · Subtitles: ${trackLabel(tracks.subtitles, "off")}`}
                     </Text>
-                </Pressable>
+                </View>
             ) : null}
             {trackMenu ? (
                 <View style={{ position: "absolute", left: 40, right: 40, bottom: 90, borderRadius: 12, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)", backgroundColor: "#141416", paddingVertical: 8, maxWidth: 760, alignSelf: "center", width: "100%" }}>
