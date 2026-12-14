@@ -37,7 +37,7 @@ export function DesktopMpvPlayer() {
     const [paused, setPaused] = React.useState(true)
     const [error, setError] = React.useState<string | null>(null)
     const [timedOut, setTimedOut] = React.useState(false)
-    const desktop = typeof window !== "undefined" ? (window as any).seanimeDesktop as { openLogs?: () => Promise<unknown>; toggleFullscreen?: () => Promise<unknown>; setKeepAwake?: (keepAwake: boolean) => Promise<unknown> } | undefined : undefined
+    const desktop = typeof window !== "undefined" ? (window as any).seanimeDesktop as { openLogs?: () => Promise<unknown>; toggleFullscreen?: () => Promise<unknown>; setKeepAwake?: (keepAwake: boolean) => Promise<unknown>; openExternalPlayer?: (payload: { url: string, headers?: string }) => Promise<unknown> } | undefined : undefined
 
     // Surface every renderer failure in the shell log and show the real mpv-prism error instead of a generic one.
     React.useEffect(() => {
@@ -300,6 +300,19 @@ export function DesktopMpvPlayer() {
                             <Pressable onPress={() => window.location.reload()} style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, backgroundColor: DESKTOP.accent }}>
                                 <Text style={{ color: "#fff", fontWeight: "700" }}>Retry</Text>
                             </Pressable>
+                            {source?.url && desktop?.openExternalPlayer ? (
+                                <Pressable
+                                    onPress={() => {
+                                        const headers = source.headers && Object.keys(source.headers).length
+                                            ? Object.entries(source.headers).map(([key, value]) => `${key}: ${value}`).join(",")
+                                            : undefined
+                                        void desktop.openExternalPlayer?.({ url: source.url, headers })
+                                    }}
+                                    style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}
+                                >
+                                    <Text style={{ color: "#fff", fontWeight: "700" }}>Open in mpv</Text>
+                                </Pressable>
+                            ) : null}
                             {desktop?.openLogs ? (
                                 <Pressable onPress={() => void desktop.openLogs?.()} style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" }}>
                                     <Text style={{ color: "#fff", fontWeight: "700" }}>Open logs</Text>
