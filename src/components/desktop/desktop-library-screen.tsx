@@ -9,6 +9,7 @@ import {
     DesktopSectionHeader,
 } from "@/components/desktop/desktop-kit"
 import { DESKTOP } from "@/components/desktop/desktop-theme"
+import { useDiscoverRecentlyAired, useDiscoverTrendingAnime } from "@/components/features/discover/discover-queries"
 import { useAnimeLibraryCollection } from "@/hooks/use-anime-library-collection"
 import { mediaTitle } from "@/lib/media-metadata"
 import { router } from "expo-router"
@@ -23,6 +24,17 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native"
  */
 export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime" | "discover" | "lists" | "settings") => void } = {}) {
     const { isLoading, continueWatchingList, libraryCollectionList } = useAnimeLibraryCollection()
+    // The TV home is not only the user's own shelves: it also surfaces trending and recently aired shows.
+    const { data: trendingData, isLoading: trendingLoading } = useDiscoverTrendingAnime(true)
+    const { data: recentlyAiredData, isLoading: recentlyAiredLoading } = useDiscoverRecentlyAired(true)
+    const trendingMedia = React.useMemo(
+        () => ((trendingData as any)?.Page?.media ?? []).filter(Boolean) as AL_BaseAnime[],
+        [trendingData],
+    )
+    const recentlyAiredMedia = React.useMemo(
+        () => ((recentlyAiredData as any)?.Page?.media ?? []).filter(Boolean) as AL_BaseAnime[],
+        [recentlyAiredData],
+    )
     console.info("[desk] render", { isLoading, continueWatching: continueWatchingList.length, shelves: libraryCollectionList.length })
 
     // The TV home rotates its hero through what you are watching. Do the same on desktop, but slowly and only over a
@@ -173,6 +185,40 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
                     </DesktopCardStrip>
                 )}
             </DesktopRow>
+
+            {trendingMedia.length > 0 ? (
+                <DesktopRow rowKey="trending">
+                    <DesktopSectionHeader title="Trending now" detail={`${trendingMedia.length}`} />
+                    <DesktopCardStrip>
+                        {trendingMedia.slice(0, 20).map(media => (
+                            <DesktopPosterCard
+                                key={`trending-${media.id}`}
+                                image={media.coverImage?.extraLarge ?? media.coverImage?.large ?? undefined}
+                                title={mediaTitle(media)}
+                                subtitle={media.format ?? undefined}
+                                onPress={() => openEntry(media.id)}
+                            />
+                        ))}
+                    </DesktopCardStrip>
+                </DesktopRow>
+            ) : null}
+
+            {recentlyAiredMedia.length > 0 ? (
+                <DesktopRow rowKey="recently-aired">
+                    <DesktopSectionHeader title="Recently aired" detail={`${recentlyAiredMedia.length}`} />
+                    <DesktopCardStrip>
+                        {recentlyAiredMedia.slice(0, 20).map(media => (
+                            <DesktopPosterCard
+                                key={`aired-${media.id}`}
+                                image={media.coverImage?.extraLarge ?? media.coverImage?.large ?? undefined}
+                                title={mediaTitle(media)}
+                                subtitle={media.format ?? undefined}
+                                onPress={() => openEntry(media.id)}
+                            />
+                        ))}
+                    </DesktopCardStrip>
+                </DesktopRow>
+            ) : null}
 
             {shelves.map(shelf => (
                 <DesktopRow key={shelf.type ?? shelf.title} rowKey={String(shelf.type ?? shelf.title)}>
