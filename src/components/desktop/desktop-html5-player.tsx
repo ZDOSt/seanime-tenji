@@ -56,6 +56,9 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
     const [hlsLevels, setHlsLevels] = React.useState<{ index: number, height: number }[]>([])
     const [hlsLevel, setHlsLevel] = React.useState(-1)
     const [qualityOpen, setQualityOpen] = React.useState(false)
+    const [subtitleTracks, setSubtitleTracks] = React.useState<{ index: number, label: string }[]>([])
+    const [subtitleTrack, setSubtitleTrack] = React.useState(-1)
+    const [subtitleOpen, setSubtitleOpen] = React.useState(false)
     const desktop = typeof window !== "undefined" ? (window as any).seanimeDesktop as { toggleFullscreen?: () => Promise<unknown>; openExternalPlayer?: (payload: { url: string, headers?: string }) => Promise<unknown> } | undefined : undefined
 
     // Watch progress belongs to the server, not the player: report it the way Tenji does so Continue Watching and
@@ -88,8 +91,39 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
         const handleWaiting = () => setBuffering(true)
         const handlePlaying = () => setBuffering(false)
         const handleEnded = () => setPaused(true)
+        const refreshTextTracks = () => {
+            const media = videoRef.current
+            if (!media) return
+            const list = media.textTracks
+            const tracks: { index: number, label: string }[] = []
+            for (let index = 0; index < list.length; index++) {
+                const track = list[index]
+                if (track.kind !== "subtitles" && track.kind !== "captions") continue
+                tracks.push({ index, label: track.label || track.language?.toUpperCase() || `Track ${index + 1}` })
+            }
+            if (tracks.length) {
+                setSubtitleTracks(tracks)
+                const showing = Array.from({ length: list.length }, (_, i) => i).find(i => list[i].mode === "showing")
+                setSubtitleTrack(showing ?? -1)
+            }
+        }
+        const poll = setInterval(refreshTextTracks, 1000)
+        const stopPoll = setTimeout(() => clearInterval(poll), 20000)
         const handleLoaded = () => {
+            refreshTextTracks()
             if (!video) return
+            const tracks: { index: number, label: string }[] = []
+            const list = video.textTracks
+            for (let index = 0; index < list.length; index++) {
+                const track = list[index]
+                if (track.kind !== "subtitles" && track.kind !== "captions") continue
+                tracks.push({ index, label: track.label || track.language?.toUpperCase() || `Track ${index + 1}` })
+            }
+            if (tracks.length) {
+                setSubtitleTracks(tracks)
+                const showing = Array.from({ length: list.length }, (_, i) => i).find(i => list[i].mode === "showing")
+                setSubtitleTrack(showing ?? -1)
+            }
             const seekTo = getEpisodeContinuitySeekTo(episodeNumber, video.currentTime, video.duration)
             if (seekTo > 0) video.currentTime = seekTo
         }
@@ -107,6 +141,8 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
         video.addEventListener("playing", handlePlaying)
         video.addEventListener("ended", handleEnded)
         video.addEventListener("loadedmetadata", handleLoaded)
+        video.addEventListener("loadeddata", refreshTextTracks)
+        video.addEventListener("canplay", refreshTextTracks)
         video.addEventListener("error", handleError)
 
         const isHls = /\.m3u8($|\?)/i.test(url)
@@ -122,12 +158,26 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
                 hlsRef.current = hls
                 hls.loadSource(url)
                 hls.attachMedia(video)
+                hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, (_e: unknown, data: any) => {
+                    const tracks = (data?.subtitleTracks ?? []).map((track: any, index: number) => ({
+                        index,
+                        label: String(track.name || track.lang || `Track ${index + 1}`),
+                    }))
+                    setSubtitleTracks(tracks)
+                    setSubtitleTrack(hls.subtitleTrack ?? -1)
+                })
                 hls.on(Hls.Events.MANIFEST_PARSED, () => {
                     const levels = (hls.levels ?? [])
                         .map((level: any, index: number) => ({ index, height: Number(level.height) || 0 }))
                         .filter((level: { height: number }) => level.height > 0)
                     setHlsLevels(levels)
                     setHlsLevel(-1)
+                    const subs = (hls.subtitleTracks ?? []).map((track: any, index: number) => ({
+                        index,
+                        label: String(track.name || track.lang || `Track ${index + 1}`),
+                    }))
+                    setSubtitleTracks(subs)
+                    setSubtitleTrack(hls.subtitleTrack ?? -1)
                 })
                 hls.on(Hls.Events.ERROR, (_event: unknown, data: any) => {
                     if (data?.fatal) {
@@ -157,6 +207,10 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
             video.removeEventListener("playing", handlePlaying)
             video.removeEventListener("ended", handleEnded)
             video.removeEventListener("loadedmetadata", handleLoaded)
+            video.removeEventListener("loadeddata", refreshTextTracks)
+            video.removeEventListener("canplay", refreshTextTracks)
+            clearInterval(poll)
+            clearTimeout(stopPoll)
             video.removeEventListener("error", handleError)
         }
 
@@ -256,6 +310,28 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
                     </View>
                 </View>
             ) : null}
+            {subtitleOpen && subtitleTracks.length > 0 ? (
+                <View style={{ position: "absolute", right: 18, bottom: 150, minWidth: 180, paddingVertical: 8, borderRadius: 10, backgroundColor: "rgba(20,20,24,0.96)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}>
+                    {[{ index: -1, label: "Off" }, ...subtitleTracks].map(track => (
+                        <Pressable
+                            key={track.index}
+                            onPress={() => {
+                                setSubtitleTrack(track.index)
+                                setSubtitleOpen(false)
+                                const media = videoRef.current
+                                if (!media) return
+                                for (let index = 0; index < media.textTracks.length; index++) {
+                                    media.textTracks[index].mode = index === track.index ? "showing" : "disabled"
+                                }
+                                if (track.index >= 0 && hlsRef.current) (hlsRef.current as any).subtitleTrack = track.index
+                            }}
+                            style={{ paddingHorizontal: 14, paddingVertical: 8, backgroundColor: subtitleTrack === track.index ? "rgba(109,92,240,0.28)" : "transparent" }}
+                        >
+                            <Text style={{ color: "#fff", fontSize: 13 }}>{track.label}</Text>
+                        </Pressable>
+                    ))}
+                </View>
+            ) : null}
             {qualityOpen && hlsLevels.length > 1 ? (
                 <View style={{ position: "absolute", right: 18, bottom: 96, minWidth: 160, paddingVertical: 8, borderRadius: 10, backgroundColor: "rgba(20,20,24,0.96)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}>
                     {[{ index: -1, height: 0 }, ...hlsLevels].map(level => (
@@ -290,6 +366,11 @@ export function DesktopHtml5Player({ url, title, episode, onClose, onError, auto
                     <Pressable onPress={() => seekBy(10)} style={controlButton}><Text style={{ color: "#fff", fontSize: 12 }}>+10s</Text></Pressable>
                     <Text style={{ color: "#fff", fontVariant: ["tabular-nums"], fontSize: 12 }}>{formatTime(position)} / {formatTime(duration)}</Text>
                     <Text style={{ color: "#fff", flex: 1, fontSize: 12 }} numberOfLines={1}>{title}{episode ? ` · ${episode}` : ""}</Text>
+                    {subtitleTracks.length > 0 ? (
+                        <Pressable onPress={() => setSubtitleOpen(current => !current)} style={controlButton}>
+                            <Text style={{ color: "#fff", fontSize: 12 }}>{subtitleTrack === -1 ? "CC off" : "CC on"}</Text>
+                        </Pressable>
+                    ) : null}
                     {hlsLevels.length > 1 ? (
                         <Pressable
                             onPress={() => setQualityOpen(current => !current)}

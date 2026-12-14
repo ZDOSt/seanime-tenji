@@ -409,6 +409,14 @@ export function TVSettingsScreen() {
                                     onPress={() => router.push({ pathname: "/video-test", params: { url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8", title: "HLS playback test" } })}
                                     showChevron
                                 />
+                                <Divider />
+                                <SettingsRow
+                                    label="Playback Test (subtitles)"
+                                    detail="HLS stream with subtitle tracks (caption menu)"
+                                    icon="text-outline"
+                                    onPress={() => router.push({ pathname: "/video-test", params: { url: "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8", title: "HLS subtitles test" } })}
+                                    showChevron
+                                />
                             </>
                         )}
                         {Updates.isEnabled && (
