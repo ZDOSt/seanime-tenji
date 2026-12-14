@@ -63,7 +63,7 @@ export type PlayerPreferences = {
      * Desktop build only: which external player receives streams. The desktop app ships no player; an empty value
      * means none has been chosen yet and playback asks the user to configure one.
      */
-    mediaPlayer: "" | "vlc" | "mpc-hc" | "mpv" | "other"
+    mediaPlayer: "builtin" | "vlc" | "mpc-hc" | "mpv" | "other"
     /** Executable chosen for each media player option. */
     mediaPlayerPaths: Partial<Record<"vlc" | "mpc-hc" | "mpv" | "other", string>>
 }
@@ -91,8 +91,13 @@ const DEFAULTS: PlayerPreferences = {
     externalPlayerTemplate: null,
     androidVideoOutput: Platform.isTV ? "gpu" : "gpu-next",
     showStats: false,
-    mediaPlayer: "",
+    mediaPlayer: "builtin",
     mediaPlayerPaths: {},
+}
+
+export function getExternalPlayerPreference(): "mpv" | "vlc" {
+    const value = getPlayerPreferences().mediaPlayer
+    return value === "vlc" ? "vlc" : "mpv"
 }
 
 const STORAGE_KEY = "player-prefs"

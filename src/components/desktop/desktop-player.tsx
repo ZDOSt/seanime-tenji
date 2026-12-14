@@ -1,5 +1,6 @@
 import { useGetContinuityWatchHistoryItem, useUpdateContinuityWatchHistoryItem } from "@/api/hooks/continuity.hooks"
 import { DESKTOP } from "@/components/desktop/desktop-theme"
+import { DesktopMpvPlayer } from "@/components/desktop/desktop-mpv-player"
 import { animeEntryPlaybackIntentAtom, createAnimeEntryPlaybackIntent } from "@/atoms/anime-entry.atoms"
 import { desktopNavRequestAtom } from "@/atoms/desktop-nav.atoms"
 import { nextEpisodeIntent, nextEpisodeNumberAfter } from "@/lib/player/next-episode-intent"
@@ -37,7 +38,8 @@ export function DesktopPlayer() {
     const source = useActivePlaybackSource()
     const desktop = typeof window !== "undefined" ? (window as any).seanimeDesktop as DesktopBridge | undefined : undefined
     const prefs = React.useMemo(() => getPlayerPreferences(), [])
-    const configured = prefs.mediaPlayer !== ""
+    const [useExternal, setUseExternal] = React.useState(false)
+    const configured = prefs.mediaPlayer !== "builtin"
     const executable = configured
         ? prefs.mediaPlayerPaths?.[prefs.mediaPlayer as "vlc" | "mpc-hc" | "mpv" | "other"] ?? ""
         : ""
@@ -174,6 +176,12 @@ export function DesktopPlayer() {
             })
         })
     }, [desktop, source?.mediaId, source?.episodeNumber, source?.media, updateWatchHistory])
+
+
+    // Built-in player is the default: libmpv rendered in the app window through mpv-prism.
+    if (!useExternal && prefs.mediaPlayer === "builtin") {
+        return <DesktopMpvPlayer onRequestExternal={() => setUseExternal(true)} />
+    }
 
     if (!source) {
         return <View style={{ flex: 1, backgroundColor: "#000", alignItems: "center", justifyContent: "center" }}><ActivityIndicator color={DESKTOP.accent} /></View>

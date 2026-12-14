@@ -198,7 +198,12 @@ export function TVSettingsScreen() {
             .then(result => { if (result?.ok && result.found) setDetectedPlayers(result.found) })
             .catch(() => {})
     }, [])
-    const chooseMediaPlayer = React.useCallback(async (kind: "vlc" | "mpc-hc" | "mpv" | "other") => {
+    const chooseMediaPlayer = React.useCallback(async (kind: "builtin" | "vlc" | "mpc-hc" | "mpv" | "other") => {
+        if (kind === "builtin") {
+            setPlayerPreferences({ mediaPlayer: "builtin" })
+            setMediaPlayer("builtin")
+            return
+        }
         let path = mediaPlayerPaths[kind] ?? detectedPlayers[kind] ?? ""
         if (!path) {
             const desktop = (window as any).seanimeDesktop as { chooseExecutable?: () => Promise<{ ok?: boolean, path?: string }> } | undefined
@@ -457,8 +462,8 @@ export function TVSettingsScreen() {
                                 <SettingsRow
                                     ref={playerRef}
                                     label="Media Player"
-                                    detail={mediaPlayer === ""
-                                        ? "Not configured — click to choose"
+                                    detail={mediaPlayer === "builtin"
+                                        ? "Built-in player (default)"
                                         : `${mediaPlayer === "mpc-hc" ? "MPC-HC" : mediaPlayer === "mpv" ? "mpv" : mediaPlayer === "other" ? "Other player" : "VLC"}${mediaPlayerPaths[mediaPlayer as "vlc" | "mpc-hc" | "mpv" | "other"] ? ` — ${mediaPlayerPaths[mediaPlayer as "vlc" | "mpc-hc" | "mpv" | "other"]}` : ""}`}
                                     icon="play-circle-outline"
                                     preferred
@@ -469,20 +474,25 @@ export function TVSettingsScreen() {
                                     <>
                                         <Divider />
                                         {([
+                                            { kind: "builtin", label: "Built-in player" },
                                             { kind: "vlc", label: "VLC" },
                                             { kind: "mpc-hc", label: "MPC-HC" },
                                             { kind: "mpv", label: "mpv" },
                                             { kind: "other", label: "Other" },
                                         ] as const).map(option => {
                                             const selected = mediaPlayer === option.kind
-                                            const path = mediaPlayerPaths[option.kind] ?? detectedPlayers[option.kind] ?? ""
+                                            const path = option.kind === "builtin" ? "" : (mediaPlayerPaths[option.kind] ?? detectedPlayers[option.kind] ?? "")
                                             const detail = selected
-                                                ? option.kind === "other"
-                                                    ? "No tracking: progress and resume will not update, and the player may not open this stream"
-                                                    : path || "Choose the player's location"
-                                                : path
-                                                    ? `Detected: ${path}`
-                                                    : "Not installed / not chosen"
+                                                ? option.kind === "builtin"
+                                                    ? "Plays in the app with the built-in player"
+                                                    : option.kind === "other"
+                                                        ? "No tracking: progress and resume will not update, and the player may not open this stream"
+                                                        : path || "Choose the player's location"
+                                                : option.kind === "builtin"
+                                                    ? "In-app playback (default)"
+                                                    : path
+                                                        ? `Detected: ${path}`
+                                                        : "Not installed / not chosen"
                                             return (
                                                 <React.Fragment key={option.kind}>
                                                     <SettingsRow
