@@ -1,7 +1,7 @@
+import { DesktopDiscoverScreen } from "@/components/desktop/desktop-discover-screen"
 import { DesktopLibraryScreen } from "@/components/desktop/desktop-library-screen"
 import { DESKTOP } from "@/components/desktop/desktop-theme"
-import { DesktopTopBar, type DesktopNavKey } from "@/components/desktop/desktop-kit"
-import { TVDiscoverScreen } from "@/components/tv/tv-discover-screen"
+import { DesktopFrame, type DesktopNavKey } from "@/components/desktop/desktop-kit"
 import { TVMyListsScreen } from "@/components/tv/tv-my-lists-screen"
 import { TVSettingsScreen } from "@/components/tv/tv-settings-screen"
 import { desktopNavRequestAtom } from "@/atoms/desktop-nav.atoms"
@@ -42,21 +42,18 @@ export function DesktopRouter() {
         if (fromPath) setActive(fromPath)
     }, [pathname])
 
-    let content: React.ReactNode
-    if (active === "anime") {
-        content = <DesktopLibraryScreen onNavigate={setActive} />
-    } else if (active === "discover") {
-        content = <TVDiscoverScreen />
-    } else if (active === "lists") {
-        content = <TVMyListsScreen />
-    } else {
-        content = <TVSettingsScreen />
+    if (active === "anime") return <DesktopLibraryScreen onNavigate={setActive} />
+    if (active === "discover") return <DesktopDiscoverScreen />
+    if (active === "lists") {
+        return (
+            <DesktopFrame active="lists" onNavigate={setActive}>
+                <TVMyListsScreen />
+            </DesktopFrame>
+        )
     }
-
     return (
-        <View style={{ flex: 1, backgroundColor: DESKTOP.background }}>
-            {active === "anime" ? null : <DesktopTopBar active={active} onNavigate={setActive} />}
-            <View style={{ flex: 1 }}>{content}</View>
-        </View>
+        <DesktopFrame active="settings" onNavigate={setActive}>
+            <TVSettingsScreen />
+        </DesktopFrame>
     )
 }

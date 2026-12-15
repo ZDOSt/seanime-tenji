@@ -8,7 +8,7 @@ import {
     DesktopRow,
     DesktopSectionHeader,
 } from "@/components/desktop/desktop-kit"
-import { DESKTOP } from "@/components/desktop/desktop-theme"
+import { DESKTOP, useDesktopMetrics } from "@/components/desktop/desktop-theme"
 import { useDiscoverRecentlyAired, useDiscoverTrendingAnime } from "@/components/features/discover/discover-queries"
 import { useAnimeLibraryCollection } from "@/hooks/use-anime-library-collection"
 import { mediaTitle } from "@/lib/media-metadata"
@@ -24,6 +24,7 @@ import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-nativ
  * pointer and keyboard work natively. Data comes from the same hooks the TV screen uses, so behaviour is identical.
  */
 export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime" | "discover" | "lists" | "settings") => void } = {}) {
+    const metrics = useDesktopMetrics()
     const { isLoading, continueWatchingList, libraryCollectionList } = useAnimeLibraryCollection()
     // The TV home is not only the user's own shelves: it also surfaces trending and recently aired shows.
     const { data: trendingData, isLoading: trendingLoading } = useDiscoverTrendingAnime(true)
@@ -115,7 +116,7 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
 
     return (
         <DesktopPage active="anime" onNavigate={onNavigate}>
-            <View style={{ paddingHorizontal: DESKTOP.gutter, paddingTop: 18 }}>
+            <View style={{ paddingHorizontal: metrics.gutter, paddingTop: 18 }}>
                 <TextInput
                     value={search}
                     onChangeText={setSearch}
@@ -125,10 +126,10 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
                 />
             </View>
             {!!heroItem?.episode?.baseAnime && (
-                <View style={{ paddingHorizontal: DESKTOP.gutter }}>
+                <View style={{ paddingHorizontal: metrics.gutter }}>
                     <View
                         style={{
-                            height: 340,
+                            height: metrics.heroHeight,
                             borderRadius: DESKTOP.radiusLarge,
                             overflow: "hidden",
                             backgroundColor: DESKTOP.surface,
@@ -148,8 +149,8 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
                             locations={[0, 0.55, 1]}
                             style={{ position: "absolute", inset: 0 } as any}
                         />
-                        <View style={{ padding: 32, gap: 8, maxWidth: 620 }}>
-                            <Text style={{ color: DESKTOP.text, fontSize: 34, fontWeight: "800", lineHeight: 40 }}>
+                        <View style={{ padding: Math.round(32 * metrics.scale), gap: 8, maxWidth: 760 }}>
+                            <Text style={{ color: DESKTOP.text, fontSize: metrics.titleSize, fontWeight: "800" }}>
                                 {mediaTitle(heroItem.episode.baseAnime)}
                             </Text>
                             <Text style={{ color: DESKTOP.textMuted, fontSize: 14 }}>

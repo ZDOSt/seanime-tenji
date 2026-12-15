@@ -1,4 +1,4 @@
-import { DESKTOP } from "@/components/desktop/desktop-theme"
+import { DESKTOP, useDesktopMetrics } from "@/components/desktop/desktop-theme"
 import Ionicons from "@expo/vector-icons/Ionicons"
 import { Image } from "expo-image"
 import { router } from "expo-router"
@@ -67,50 +67,53 @@ function useDesktopUpdate() {
     return update
 }
 
-export function DesktopTopBar({ active, onNavigate }: { active: DesktopNavKey; onNavigate?: (key: DesktopNavKey) => void }) {
+export function DesktopTopBar({ active, onNavigate }: { active: DesktopNavKey, onNavigate?: (key: DesktopNavKey) => void }) {
     const update = useDesktopUpdate()
+    const metrics = useDesktopMetrics()
     return (
-        <View
-            style={{
-                height: DESKTOP.topBarHeight,
-                paddingHorizontal: DESKTOP.gutter,
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                borderBottomWidth: 1,
-                borderBottomColor: DESKTOP.border,
-                backgroundColor: DESKTOP.background,
-            }}
-        >
-            <Text style={{ color: DESKTOP.text, fontSize: 15, fontWeight: "700", letterSpacing: 0.2 }}>Seanime</Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                {update ? (
-                    <Pressable
-                        onPress={() => window.open(update.url, "_blank")}
-                        style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, height: 38, borderRadius: 19, backgroundColor: "rgba(109,92,240,0.18)", borderWidth: 1, borderColor: DESKTOP.accent }}
-                    >
-                        <Text style={{ color: DESKTOP.text, fontSize: 12, fontWeight: "700" }}>{`Update ${update.latest}`}</Text>
-                    </Pressable>
-                ) : null}
-                {NAV_ITEMS.map(item => {
-                    const selected = item.key === active
-                    return (
-                        <Hoverable
-                            key={item.key}
-                            accessibilityRole="tab"
-                            accessibilityState={{ selected }}
-                            onPress={() => onNavigate ? onNavigate(item.key) : router.push(item.href)}
-                            style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, height: 38, borderRadius: 19 }}
+        <View style={{ height: DESKTOP.topBarHeight, borderBottomWidth: 1, borderBottomColor: DESKTOP.border, backgroundColor: DESKTOP.background }}>
+            <View
+                style={{
+                    flex: 1,
+                    width: "100%",
+                    maxWidth: metrics.maxContent,
+                    alignSelf: "center",
+                    paddingHorizontal: metrics.gutter,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                }}
+            >
+                <Text style={{ color: DESKTOP.text, fontSize: 15, fontWeight: "700", letterSpacing: 0.2 }}>Seanime</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    {update ? (
+                        <Pressable
+                            onPress={() => window.open(update.url, "_blank")}
+                            style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, height: 38, borderRadius: 19, backgroundColor: "rgba(109,92,240,0.18)", borderWidth: 1, borderColor: DESKTOP.accent }}
                         >
-                            {({ hovered }: any) => (
-                                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1, justifyContent: "center", height: 38, borderRadius: 19, paddingHorizontal: 16, backgroundColor: selected ? "rgba(255,255,255,0.14)" : hovered ? "rgba(255,255,255,0.08)" : "transparent" }}>
-                                    <Ionicons name={item.icon} size={16} color={selected ? DESKTOP.text : DESKTOP.textMuted} />
-                                    <Text style={{ color: selected ? DESKTOP.text : DESKTOP.textMuted, fontSize: 13, fontWeight: "600" }}>{item.label}</Text>
-                                </View>
-                            )}
-                        </Hoverable>
-                    )
-                })}
+                            <Text style={{ color: DESKTOP.text, fontSize: 12, fontWeight: "700" }}>{`Update ${update.latest}`}</Text>
+                        </Pressable>
+                    ) : null}
+                    {NAV_ITEMS.map(item => {
+                        const selected = item.key === active
+                        return (
+                            <Hoverable
+                                key={item.key}
+                                accessibilityRole="tab"
+                                accessibilityState={{ selected }}
+                                onPress={() => onNavigate ? onNavigate(item.key) : router.push(item.href)}
+                                style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, height: 38, borderRadius: 19 }}
+                            >
+                                {({ hovered }: any) => (
+                                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, justifyContent: "center", height: 38, borderRadius: 19, paddingHorizontal: 16, backgroundColor: selected ? "rgba(255,255,255,0.14)" : hovered ? "rgba(255,255,255,0.08)" : "transparent" }}>
+                                        <Ionicons name={item.icon} size={16} color={selected ? DESKTOP.text : DESKTOP.textMuted} />
+                                        <Text style={{ color: selected ? DESKTOP.text : DESKTOP.textMuted, fontSize: 13, fontWeight: "600" }}>{item.label}</Text>
+                                    </View>
+                                )}
+                            </Hoverable>
+                        )
+                    })}
+                </View>
             </View>
         </View>
     )
@@ -165,19 +168,32 @@ export function useDesktopKeyNavigation() {
     }, [])
 }
 
-export function DesktopPage({ active, onNavigate, children }: { active: DesktopNavKey; onNavigate?: (key: DesktopNavKey) => void; children: React.ReactNode }) {
+export function DesktopFrame({ active, onNavigate, scroll = false, children }: { active: DesktopNavKey, onNavigate?: (key: DesktopNavKey) => void, scroll?: boolean, children: React.ReactNode }) {
     useDesktopKeyNavigation()
+    const metrics = useDesktopMetrics()
     return (
         <View style={{ flex: 1, backgroundColor: DESKTOP.background }}>
             <DesktopTopBar active={active} onNavigate={onNavigate} />
-            <ScrollView
-                style={{ flex: 1 }}
-                contentContainerStyle={{ paddingTop: 26, paddingBottom: 60, gap: DESKTOP.rowGap }}
-            >
-                {children}
-            </ScrollView>
+            {scroll ? (
+                <ScrollView
+                    style={{ flex: 1 }}
+                    contentContainerStyle={{ paddingTop: 26, paddingBottom: 60, gap: metrics.rowGap }}
+                >
+                    <View style={{ width: "100%", maxWidth: metrics.maxContent, alignSelf: "center", gap: metrics.rowGap }}>
+                        {children}
+                    </View>
+                </ScrollView>
+            ) : (
+                <View style={{ flex: 1, width: "100%", maxWidth: metrics.maxContent, alignSelf: "center" }}>
+                    {children}
+                </View>
+            )}
         </View>
     )
+}
+
+export function DesktopPage({ active, onNavigate, children }: { active: DesktopNavKey; onNavigate?: (key: DesktopNavKey) => void; children: React.ReactNode }) {
+    return <DesktopFrame active={active} onNavigate={onNavigate} scroll>{children}</DesktopFrame>
 }
 
 export function DesktopSectionHeader({ title, detail }: { title: string; detail?: string }) {
@@ -200,6 +216,7 @@ export function DesktopRow({ rowKey, children }: { rowKey: string; children: Rea
 
 export function DesktopCardStrip({ children }: { children: React.ReactNode }) {
     const scrollRef = React.useRef<any>(null)
+    const metrics = useDesktopMetrics()
 
     // A horizontal list on a desktop is a contradiction for a mouse wheel: the wheel scrolls the page vertically and
     // the row never moves. Translate vertical wheel input into horizontal scrolling while the pointer is over the row.
@@ -224,7 +241,7 @@ export function DesktopCardStrip({ children }: { children: React.ReactNode }) {
             ref={scrollRef}
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: DESKTOP.gutter, gap: 16 }}
+            contentContainerStyle={{ paddingHorizontal: metrics.gutter, gap: metrics.gap }}
         >
             {children}
         </ScrollView>
@@ -238,18 +255,19 @@ export function DesktopPosterCard({ image, title, subtitle, progress, onPress }:
     progress?: number
     onPress: () => void
 }) {
+    const metrics = useDesktopMetrics()
     return (
         <Hoverable
             onPress={onPress}
             {...({ dataSet: { deskCard: "1" } } as any)}
-            style={{ width: DESKTOP.cardWidth }}
+            style={{ width: metrics.cardWidth }}
         >
             {({ hovered }: any) => (
                 <View style={{ gap: 9, transform: [{ scale: hovered ? 1.03 : 1 }] }}>
                     <View
                         style={{
-                            width: DESKTOP.cardWidth,
-                            height: DESKTOP.cardWidth * 1.42,
+                            width: metrics.cardWidth,
+                            height: metrics.cardWidth * 1.42,
                             borderRadius: DESKTOP.radius,
                             overflow: "hidden",
                             backgroundColor: DESKTOP.surface,
@@ -281,18 +299,19 @@ export function DesktopContinueCard({ image, title, episode, progress, onPress }
     progress?: number
     onPress: () => void
 }) {
+    const metrics = useDesktopMetrics()
     return (
         <Hoverable
             onPress={onPress}
             {...({ dataSet: { deskCard: "1" } } as any)}
-            style={{ width: DESKTOP.continueCardWidth }}
+            style={{ width: metrics.continueCardWidth }}
         >
             {({ hovered }: any) => (
                 <View style={{ gap: 9, transform: [{ scale: hovered ? 1.03 : 1 }] }}>
                     <View
                         style={{
-                            width: DESKTOP.continueCardWidth,
-                            height: DESKTOP.continueCardWidth * 0.5625,
+                            width: metrics.continueCardWidth,
+                            height: metrics.continueCardWidth * 0.5625,
                             borderRadius: DESKTOP.radius,
                             overflow: "hidden",
                             backgroundColor: DESKTOP.surface,
@@ -316,5 +335,6 @@ export function DesktopContinueCard({ image, title, episode, progress, onPress }
 }
 
 export function DesktopEmpty({ label }: { label: string }) {
-    return <Text style={{ color: DESKTOP.textFaint, fontSize: 13, paddingHorizontal: DESKTOP.gutter }}>{label}</Text>
+    const metrics = useDesktopMetrics()
+    return <Text style={{ color: DESKTOP.textFaint, fontSize: 13, paddingHorizontal: metrics.gutter }}>{label}</Text>
 }
