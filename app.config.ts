@@ -3,7 +3,7 @@ import type { ConfigContext, ExpoConfig } from "expo/config"
 export default ({ config }: ConfigContext): ExpoConfig => {
     const isTV = process.env.EXPO_TV === "1"
     const isTVDev = isTV && process.env.SEANIME_TV_DEV === "1"
-    const version = "0.3.42"
+    const version = "0.3.43"
     const androidPackage = process.env.EXPO_ANDROID_PACKAGE || (isTV ? "app.zdost.seanime.tenji.tv" : "app.zdost.seanime.tenji")
     const iosBundleIdentifier = process.env.EXPO_IOS_BUNDLE_ID || "app.zdost.seanime.tenji"
     const otaChannel = process.env.SEANIME_OTA_CHANNEL || (isTV ? "stable-tv" : "stable")
@@ -71,7 +71,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         },
         android: {
             jsEngine: "hermes",
-            versionCode: isTV ? 64 : 59,
+            versionCode: isTV ? 65 : 60,
             usesCleartextTraffic: true,
             adaptiveIcon: {
                 foregroundImage: "./src/assets/images/adaptive-icon.png",
@@ -121,6 +121,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             "expo-status-bar",
             "@react-native-community/datetimepicker",
             "./plugins/withAndroidExternalPlayerQueries",
+            "./plugins/withAndroidFixedFontScale",
             "./plugins/withAndroidLanCleartext",
             "./plugins/withAndroidGradleProperties",
             "./plugins/withLibcppPickFirst",
