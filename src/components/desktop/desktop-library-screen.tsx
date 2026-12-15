@@ -5,6 +5,7 @@ import {
     DesktopEmpty,
     DesktopGrid,
     DesktopPage,
+    DesktopPagedGrid,
     DesktopSeeAll,
     DesktopPosterCard,
     DesktopRow,
@@ -12,6 +13,7 @@ import {
 } from "@/components/desktop/desktop-kit"
 import { DESKTOP, useDesktopMetrics } from "@/components/desktop/desktop-theme"
 import { useDiscoverRecentlyAired, useDiscoverTrendingAnime } from "@/components/features/discover/discover-queries"
+import type { HomeRowSource } from "@/lib/home/home-row-source"
 import { useAnimeLibraryCollection } from "@/hooks/use-anime-library-collection"
 import { mediaTitle } from "@/lib/media-metadata"
 import { matchesSearch } from "@/lib/desktop-search"
@@ -30,21 +32,22 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
     const { isLoading, continueWatchingList, libraryCollectionList } = useAnimeLibraryCollection()
     // The TV home is not only the user's own shelves: it also surfaces trending and recently aired shows.
     const { data: trendingData, isLoading: trendingLoading } = useDiscoverTrendingAnime(true)
-    const { data: recentlyAiredData, isLoading: recentlyAiredLoading } = useDiscoverRecentlyAired(true)
+    const recentlyAired = useDiscoverRecentlyAired(true)
+    const recentlyAiredLoading = recentlyAired.isLoading
     const trendingMedia = React.useMemo(
         () => ((trendingData as any)?.Page?.media ?? []).filter(Boolean) as AL_BaseAnime[],
         [trendingData],
     )
     const recentlyAiredMedia = React.useMemo(
-        () => ((recentlyAiredData as any)?.Page?.media ?? []).filter(Boolean) as AL_BaseAnime[],
-        [recentlyAiredData],
+        () => (recentlyAired.media ?? []).filter(Boolean) as AL_BaseAnime[],
+        [recentlyAired.media],
     )
     console.info("[desk] render", { isLoading, continueWatching: continueWatchingList.length, shelves: libraryCollectionList.length })
 
     // The TV home rotates its hero through what you are watching. Do the same on desktop, but slowly and only over a
     // handful of items, and let the dots jump straight to one.
     const [search, setSearch] = React.useState("")
-    const [seeAll, setSeeAll] = React.useState<{ title: string; media: AL_BaseAnime[] } | null>(null)
+    const [seeAll, setSeeAll] = React.useState<{ title: string; media: AL_BaseAnime[]; source?: HomeRowSource } | null>(null)
     const query = search.trim().toLowerCase()
     const matches = React.useCallback((media?: AL_BaseAnime | null) => {
         if (!query) return true
@@ -111,17 +114,21 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
         return (
             <DesktopPage active="anime" onNavigate={onNavigate}>
                 <DesktopSeeAll title={seeAll.title} onBack={() => setSeeAll(null)}>
-                    <DesktopGrid>
-                        {seeAll.media.map(media => (
-                            <DesktopPosterCard
-                                key={`see-all-${media.id}`}
-                                image={media.coverImage?.extraLarge ?? media.coverImage?.large ?? undefined}
-                                title={mediaTitle(media)}
-                                subtitle={media.format ?? undefined}
-                                onPress={() => openEntry(media.id)}
-                            />
-                        ))}
-                    </DesktopGrid>
+                    {seeAll.source ? (
+                        <DesktopPagedGrid source={seeAll.source} initialMedia={seeAll.media} openMedia={media => openEntry(media.id)} />
+                    ) : (
+                        <DesktopGrid>
+                            {seeAll.media.map(media => (
+                                <DesktopPosterCard
+                                    key={`see-all-${media.id}`}
+                                    image={media.coverImage?.extraLarge ?? media.coverImage?.large ?? undefined}
+                                    title={mediaTitle(media)}
+                                    subtitle={media.format ?? undefined}
+                                    onPress={() => openEntry(media.id)}
+                                />
+                            ))}
+                        </DesktopGrid>
+                    )}
                 </DesktopSeeAll>
             </DesktopPage>
         )
@@ -252,7 +259,7 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
 
             {filteredTrending.length > 0 ? (
                 <DesktopRow rowKey="trending">
-                    <DesktopSectionHeader title="Trending now" detail={`${filteredTrending.length}`} onSeeAll={() => setSeeAll({ title: "Trending now", media: filteredTrending })} />
+                    <DesktopSectionHeader title="Trending now" detail={`${filteredTrending.length}`} onSeeAll={() => setSeeAll({ title: "Trending now", media: filteredTrending, source: { kind: "discover-trending", title: "Trending now" } })} />
                     <DesktopCardStrip>
                         {filteredTrending.slice(0, 20).map(media => (
                             <DesktopPosterCard
@@ -269,7 +276,7 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
 
             {filteredRecentlyAired.length > 0 ? (
                 <DesktopRow rowKey="recently-aired">
-                    <DesktopSectionHeader title="Recently aired" detail={`${filteredRecentlyAired.length}`} onSeeAll={() => setSeeAll({ title: "Recently aired", media: filteredRecentlyAired })} />
+                    <DesktopSectionHeader title="Recently aired" detail={`${filteredRecentlyAired.length}`} onSeeAll={() => setSeeAll({ title: "Recently aired", media: filteredRecentlyAired, source: { kind: "recently-aired", title: "Recently aired", now: recentlyAired.now } })} />
                     <DesktopCardStrip>
                         {filteredRecentlyAired.slice(0, 20).map(media => (
                             <DesktopPosterCard

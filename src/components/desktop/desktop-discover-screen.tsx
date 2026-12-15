@@ -16,6 +16,7 @@ import {
     DesktopEmpty,
     DesktopGrid,
     DesktopPage,
+    DesktopPagedGrid,
     DesktopSeeAll,
     DesktopPosterCard,
     DesktopRow,
@@ -23,6 +24,7 @@ import {
     Hoverable,
 } from "@/components/desktop/desktop-kit"
 import { DESKTOP, useDesktopMetrics } from "@/components/desktop/desktop-theme"
+import type { HomeRowSource } from "@/lib/home/home-row-source"
 import { cleanHtml, mediaTitle } from "@/lib/media-metadata"
 import { SEARCH_MEDIA_GENRES } from "@/lib/search/search-constants"
 import Ionicons from "@expo/vector-icons/Ionicons"
@@ -40,7 +42,7 @@ export function DesktopDiscoverScreen() {
     const metrics = useDesktopMetrics()
     const serverStatus = useServerStatus()
     const [genre, setGenre] = React.useState<string | null>(null)
-    const [seeAll, setSeeAll] = React.useState<{ title: string; media: any[] } | null>(null)
+    const [seeAll, setSeeAll] = React.useState<{ title: string; media: any[]; source?: HomeRowSource } | null>(null)
     const trending = useDiscoverTrendingAnime(true, genre ? [genre] : undefined)
     const current = useDiscoverCurrentSeasonAnime()
     const recent = useDiscoverRecentlyAired()
@@ -68,13 +70,13 @@ export function DesktopDiscoverScreen() {
         router.push(`/(app)/entry/anime/${media.id}`)
     }, [])
 
-    const shelves: { key: string, title: string, media: AL_BaseAnime[] }[] = [
-        { key: "trending", title: "Trending right now", media: trendingMedia },
-        { key: "recent", title: "Aired recently", media: recent.media },
-        { key: "season", title: `Top of ${getCurrentSeasonLabel()}`, media: (current.data?.Page?.media?.filter(Boolean) as AL_BaseAnime[] | undefined) ?? [] },
-        { key: "past-season", title: `Best of ${getPreviousSeasonLabel()}`, media: (past.data?.Page?.media?.filter(Boolean) as AL_BaseAnime[] | undefined) ?? [] },
-        { key: "upcoming", title: "Coming soon", media: (upcoming.data?.Page?.media?.filter(Boolean) as AL_BaseAnime[] | undefined) ?? [] },
-        { key: "movies", title: "Trending movies", media: (movies.data?.Page?.media?.filter(Boolean) as AL_BaseAnime[] | undefined) ?? [] },
+    const shelves: { key: string, title: string, media: AL_BaseAnime[], source?: HomeRowSource }[] = [
+        { key: "trending", title: "Trending right now", media: trendingMedia, source: { kind: "discover-trending", title: "Trending right now", ...(genre ? { genre } : {}) } as HomeRowSource },
+        { key: "recent", title: "Aired recently", media: recent.media, source: { kind: "recently-aired", title: "Aired recently", now: recent.now } as HomeRowSource },
+        { key: "season", title: `Top of ${getCurrentSeasonLabel()}`, media: (current.data?.Page?.media?.filter(Boolean) as AL_BaseAnime[] | undefined) ?? [], source: { kind: "discover-current-season", title: `Top of ${getCurrentSeasonLabel()}` } as HomeRowSource },
+        { key: "past-season", title: `Best of ${getPreviousSeasonLabel()}`, media: (past.data?.Page?.media?.filter(Boolean) as AL_BaseAnime[] | undefined) ?? [], source: { kind: "discover-past-season", title: `Best of ${getPreviousSeasonLabel()}` } as HomeRowSource },
+        { key: "upcoming", title: "Coming soon", media: (upcoming.data?.Page?.media?.filter(Boolean) as AL_BaseAnime[] | undefined) ?? [], source: { kind: "discover-upcoming", title: "Coming soon" } as HomeRowSource },
+        { key: "movies", title: "Trending movies", media: (movies.data?.Page?.media?.filter(Boolean) as AL_BaseAnime[] | undefined) ?? [], source: { kind: "discover-movies", title: "Trending movies" } as HomeRowSource },
         { key: "missed", title: "You might have missed", media: missed.data ?? [] },
     ].filter(shelf => shelf.media.length > 0)
 
@@ -82,17 +84,21 @@ export function DesktopDiscoverScreen() {
         return (
             <DesktopPage active="discover">
                 <DesktopSeeAll title={seeAll.title} onBack={() => setSeeAll(null)}>
-                    <DesktopGrid>
-                        {seeAll.media.map(media => (
-                            <DesktopPosterCard
-                                key={`discover-see-all-${media.id}`}
-                                image={media.coverImage?.extraLarge ?? media.coverImage?.large ?? undefined}
-                                title={mediaTitle(media)}
-                                subtitle={media.format?.replaceAll("_", " ") ?? undefined}
-                                onPress={() => openMedia(media)}
-                            />
-                        ))}
-                    </DesktopGrid>
+                    {seeAll.source ? (
+                        <DesktopPagedGrid source={seeAll.source} initialMedia={seeAll.media} openMedia={media => openMedia(media)} />
+                    ) : (
+                        <DesktopGrid>
+                            {seeAll.media.map(media => (
+                                <DesktopPosterCard
+                                    key={`discover-see-all-${media.id}`}
+                                    image={media.coverImage?.extraLarge ?? media.coverImage?.large ?? undefined}
+                                    title={mediaTitle(media)}
+                                    subtitle={media.format?.replaceAll("_", " ") ?? undefined}
+                                    onPress={() => openMedia(media)}
+                                />
+                            ))}
+                        </DesktopGrid>
+                    )}
                 </DesktopSeeAll>
             </DesktopPage>
         )
@@ -194,7 +200,7 @@ export function DesktopDiscoverScreen() {
 
             {shelves.map(shelf => (
                 <DesktopRow key={shelf.key} rowKey={shelf.key}>
-                    <DesktopSectionHeader title={shelf.title} detail={`${shelf.media.length}`} onSeeAll={() => setSeeAll({ title: shelf.title, media: shelf.media })} />
+                    <DesktopSectionHeader title={shelf.title} detail={`${shelf.media.length}`} onSeeAll={() => setSeeAll({ title: shelf.title, media: shelf.media, source: shelf.source })} />
                     <DesktopCardStrip>
                         {shelf.media.slice(0, 24).map(media => (
                             <DesktopPosterCard

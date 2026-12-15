@@ -1,4 +1,6 @@
 import { DESKTOP, useDesktopMetrics } from "@/components/desktop/desktop-theme"
+import { useHomeRowMedia } from "@/hooks/use-home-row-media"
+import type { HomeRowSource } from "@/lib/home/home-row-source"
 import Ionicons from "@expo/vector-icons/Ionicons"
 import { Image } from "expo-image"
 import { router } from "expo-router"
@@ -368,6 +370,44 @@ export function DesktopContinueCard({ image, title, episode, progress, onPress }
                 </View>
             )}
         </Hoverable>
+    )
+}
+
+/** Paged See-all grid: same HomeRowSource paging as the TV/phone lists, with an explicit Load more button. */
+export function DesktopPagedGrid({ source, initialMedia, openMedia }: {
+    source: HomeRowSource
+    initialMedia?: { id: number; coverImage?: { extraLarge?: string; large?: string }; title?: { userPreferred?: string; english?: string; romaji?: string }; format?: string }[]
+    openMedia: (media: any) => void
+}) {
+    const { media, isLoading, canLoadMore, isLoadingMore, loadMore } = useHomeRowMedia(source)
+    const displayMedia = media.length > 0 || !isLoading ? media : (initialMedia ?? [])
+    return (
+        <>
+            <DesktopGrid>
+                {displayMedia.map((item: any) => (
+                    <DesktopPosterCard
+                        key={`paged-${source.kind}-${item.id}`}
+                        image={item.coverImage?.extraLarge ?? item.coverImage?.large ?? undefined}
+                        title={item.title?.userPreferred ?? item.title?.english ?? item.title?.romaji ?? "Untitled"}
+                        subtitle={item.format?.replaceAll("_", " ") ?? undefined}
+                        onPress={() => openMedia(item)}
+                    />
+                ))}
+            </DesktopGrid>
+            <View style={{ alignItems: "center", paddingVertical: 18 }}>
+                {canLoadMore ? (
+                    <Hoverable onPress={loadMore} style={{ paddingHorizontal: 22, height: 40, borderRadius: 20, justifyContent: "center", backgroundColor: DESKTOP.surface, borderWidth: 1, borderColor: DESKTOP.border }}>
+                        {({ hovered }: any) => (
+                            <Text style={{ color: hovered ? DESKTOP.text : DESKTOP.textMuted, fontSize: 13, fontWeight: "600" }}>
+                                {isLoadingMore ? "Loading…" : "Load more"}
+                            </Text>
+                        )}
+                    </Hoverable>
+                ) : (
+                    <Text style={{ color: DESKTOP.textFaint, fontSize: 12 }}>End of list</Text>
+                )}
+            </View>
+        </>
     )
 }
 
