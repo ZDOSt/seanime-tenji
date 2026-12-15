@@ -14,7 +14,9 @@ import {
 import {
     DesktopCardStrip,
     DesktopEmpty,
+    DesktopGrid,
     DesktopPage,
+    DesktopSeeAll,
     DesktopPosterCard,
     DesktopRow,
     DesktopSectionHeader,
@@ -38,6 +40,7 @@ export function DesktopDiscoverScreen() {
     const metrics = useDesktopMetrics()
     const serverStatus = useServerStatus()
     const [genre, setGenre] = React.useState<string | null>(null)
+    const [seeAll, setSeeAll] = React.useState<{ title: string; media: any[] } | null>(null)
     const trending = useDiscoverTrendingAnime(true, genre ? [genre] : undefined)
     const current = useDiscoverCurrentSeasonAnime()
     const recent = useDiscoverRecentlyAired()
@@ -74,6 +77,26 @@ export function DesktopDiscoverScreen() {
         { key: "movies", title: "Trending movies", media: (movies.data?.Page?.media?.filter(Boolean) as AL_BaseAnime[] | undefined) ?? [] },
         { key: "missed", title: "You might have missed", media: missed.data ?? [] },
     ].filter(shelf => shelf.media.length > 0)
+
+    if (seeAll) {
+        return (
+            <DesktopPage active="discover">
+                <DesktopSeeAll title={seeAll.title} onBack={() => setSeeAll(null)}>
+                    <DesktopGrid>
+                        {seeAll.media.map(media => (
+                            <DesktopPosterCard
+                                key={`discover-see-all-${media.id}`}
+                                image={media.coverImage?.extraLarge ?? media.coverImage?.large ?? undefined}
+                                title={mediaTitle(media)}
+                                subtitle={media.format?.replaceAll("_", " ") ?? undefined}
+                                onPress={() => openMedia(media)}
+                            />
+                        ))}
+                    </DesktopGrid>
+                </DesktopSeeAll>
+            </DesktopPage>
+        )
+    }
 
     return (
         <DesktopPage active="discover">
@@ -171,7 +194,7 @@ export function DesktopDiscoverScreen() {
 
             {shelves.map(shelf => (
                 <DesktopRow key={shelf.key} rowKey={shelf.key}>
-                    <DesktopSectionHeader title={shelf.title} detail={`${shelf.media.length}`} />
+                    <DesktopSectionHeader title={shelf.title} detail={`${shelf.media.length}`} onSeeAll={() => setSeeAll({ title: shelf.title, media: shelf.media })} />
                     <DesktopCardStrip>
                         {shelf.media.slice(0, 24).map(media => (
                             <DesktopPosterCard

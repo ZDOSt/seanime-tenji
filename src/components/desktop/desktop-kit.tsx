@@ -196,19 +196,56 @@ export function DesktopPage({ active, onNavigate, children }: { active: DesktopN
     return <DesktopFrame active={active} onNavigate={onNavigate} scroll>{children}</DesktopFrame>
 }
 
-export function DesktopSectionHeader({ title, detail }: { title: string; detail?: string }) {
+export function DesktopSectionHeader({ title, detail, onSeeAll }: { title: string; detail?: string; onSeeAll?: () => void }) {
+    const metrics = useDesktopMetrics()
     return (
-        <View style={{ paddingHorizontal: DESKTOP.gutter, flexDirection: "row", alignItems: "baseline", gap: 10 }}>
-            <Text style={{ color: DESKTOP.text, fontSize: 21, fontWeight: "700" }}>{title}</Text>
+        <View style={{ paddingHorizontal: metrics.gutter, flexDirection: "row", alignItems: "baseline", gap: 10 }}>
+            <Text style={{ color: DESKTOP.text, fontSize: metrics.sectionSize, fontWeight: "700" }}>{title}</Text>
             {!!detail && <Text style={{ color: DESKTOP.textFaint, fontSize: 13 }}>{detail}</Text>}
+            <View style={{ flex: 1 }} />
+            {onSeeAll ? (
+                <Hoverable onPress={onSeeAll} style={{ paddingHorizontal: 12, height: 30, borderRadius: 15, justifyContent: "center", backgroundColor: DESKTOP.surface, borderWidth: 1, borderColor: DESKTOP.border }}>
+                    {({ hovered }: any) => (
+                        <Text style={{ color: hovered ? DESKTOP.text : DESKTOP.textMuted, fontSize: 12, fontWeight: "600" }}>See all</Text>
+                    )}
+                </Hoverable>
+            ) : null}
         </View>
     )
 }
 
 /** Horizontally scrolling row of cards. Wheel scrolling falls back to the page until Shift/horizontal intent. */
 export function DesktopRow({ rowKey, children }: { rowKey: string; children: React.ReactNode }) {
+    const metrics = useDesktopMetrics()
     return (
-        <View {...({ dataSet: { deskRow: rowKey } } as any)} style={{ gap: 14 }}>
+        <View {...({ dataSet: { deskRow: rowKey } } as any)} style={{ gap: metrics.gap - 2 }}>
+            {children}
+        </View>
+    )
+}
+
+/** Wrapped grid used by the desktop See-all screens. */
+export function DesktopGrid({ children }: { children: React.ReactNode }) {
+    const metrics = useDesktopMetrics()
+    return (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: metrics.gap, paddingHorizontal: metrics.gutter }}>
+            {children}
+        </View>
+    )
+}
+
+export function DesktopSeeAll({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
+    const metrics = useDesktopMetrics()
+    return (
+        <View style={{ gap: 18 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: metrics.gutter }}>
+                <Hoverable onPress={onBack} style={{ paddingHorizontal: 12, height: 34, borderRadius: 17, justifyContent: "center", backgroundColor: DESKTOP.surface, borderWidth: 1, borderColor: DESKTOP.border }}>
+                    {({ hovered }: any) => (
+                        <Text style={{ color: hovered ? DESKTOP.text : DESKTOP.textMuted, fontSize: 13, fontWeight: "600" }}>‹ Back</Text>
+                    )}
+                </Hoverable>
+                <Text style={{ color: DESKTOP.text, fontSize: metrics.sectionSize, fontWeight: "800" }}>{title}</Text>
+            </View>
             {children}
         </View>
     )
