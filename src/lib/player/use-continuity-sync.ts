@@ -7,11 +7,10 @@ import { logger } from "@/lib/utils/logger"
 import React from "react"
 import { AppState, type AppStateStatus } from "react-native"
 import { CONTINUITY_REPORT_INTERVAL_MS, shouldReportContinuityProgress } from "./continuity-report"
+import { isEpisodeComplete } from "./episode-completion"
 import type { MobilePlaybackSource, PlayerState } from "./types"
 
 const log = logger("continuity-sync")
-
-const COMPLETION_THRESHOLD = 0.85 // 85% watched = completed
 
 export function useContinuitySync(
     source: MobilePlaybackSource | null,
@@ -138,7 +137,7 @@ export function useContinuitySync(
 
         const ratio = playerState.currentTime / playerState.duration
 
-        if (ratio >= COMPLETION_THRESHOLD || playerState.eofReached) {
+        if (isEpisodeComplete(playerState.currentTime, playerState.duration, playerState.eofReached)) {
             hasSyncedCompletion.current = true
             log.info(`Episode completed (${Math.round(ratio * 100)}%), syncing progress`)
 

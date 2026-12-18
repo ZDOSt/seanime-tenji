@@ -1,3 +1,4 @@
+import { useUpdateAnimeEntryProgress } from "@/api/hooks/anime_entries.hooks"
 import { useUpdateContinuityWatchHistoryItem } from "@/api/hooks/continuity.hooks"
 import { animeEntryPlaybackIntentAtom, createAnimeEntryPlaybackIntent } from "@/atoms/anime-entry.atoms"
 import { DESKTOP } from "@/components/desktop/desktop-theme"
@@ -6,6 +7,7 @@ import { useSkipData } from "@/components/features/player/hooks/use-skip-data"
 import { chapterMarkers, parseMpvChapters, type MpvChapter } from "@/lib/player/mpv-chapters"
 import { getPlayerPreferences, usePlayerPreferences } from "@/lib/player/player-preferences"
 import { isReportableProgress, shouldReportProgress } from "@/lib/player/progress-reporter"
+import { isEpisodeComplete } from "@/lib/player/episode-completion"
 import { nextEpisodeIntent, nextEpisodeNumberAfter } from "@/lib/player/next-episode-intent"
 import { mpvTrackPropertyValue, parseMpvTrackList, type MpvTrack } from "@/lib/player/mpv-tracks"
 import { useActivePlaybackSource } from "@/lib/player/session"
@@ -305,6 +307,19 @@ export function DesktopMpvPlayer({ onFatal, onRequestExternal }: { onFatal?: (me
     const setPlaybackIntent = useSetAtom(animeEntryPlaybackIntentAtom)
     const { mutate: updateWatchHistory } = useUpdateContinuityWatchHistoryItem({ muteError: true })
     const lastProgressReport = React.useRef(0)
+    const { mutate: updateAnimeProgress } = useUpdateAnimeEntryProgress(source?.mediaId, source?.episodeNumber ?? 0, false)
+    const completionSyncedFor = React.useRef<string | null>(null)
+    React.useEffect(() => {
+        if (!source || completionSyncedFor.current === source.id) return
+        if (!isEpisodeComplete(position, duration, ended)) return
+        completionSyncedFor.current = source.id
+        updateAnimeProgress({
+            mediaId: source.mediaId,
+            malId: source.media?.idMal,
+            episodeNumber: source.episodeNumber,
+            totalEpisodes: source.media?.episodes || 0,
+        })
+    }, [source, position, duration, ended, updateAnimeProgress])
 
     const nextEpisodeNumber = React.useMemo(
         () => nextEpisodeNumberAfter(source?.episodes as { episodeNumber: number, type?: string }[] | undefined, source?.episodeNumber),

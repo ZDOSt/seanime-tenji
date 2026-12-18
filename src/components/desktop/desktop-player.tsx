@@ -1,3 +1,4 @@
+import { useUpdateAnimeEntryProgress } from "@/api/hooks/anime_entries.hooks"
 import { useGetContinuityWatchHistoryItem, useUpdateContinuityWatchHistoryItem } from "@/api/hooks/continuity.hooks"
 import { DESKTOP } from "@/components/desktop/desktop-theme"
 import { DesktopMpvPlayer } from "@/components/desktop/desktop-mpv-player"
@@ -6,6 +7,7 @@ import { desktopNavRequestAtom } from "@/atoms/desktop-nav.atoms"
 import { nextEpisodeIntent, nextEpisodeNumberAfter } from "@/lib/player/next-episode-intent"
 import { getPlayerPreferences } from "@/lib/player/player-preferences"
 import { isReportableProgress, shouldReportProgress } from "@/lib/player/progress-reporter"
+import { isEpisodeComplete } from "@/lib/player/episode-completion"
 import { useActivePlaybackSource } from "@/lib/player/session"
 import { router } from "expo-router"
 import { useSetAtom } from "jotai"
@@ -46,6 +48,8 @@ export function DesktopPlayer() {
 
     const { data: watchHistory } = useGetContinuityWatchHistoryItem(source?.mediaId)
     const { mutate: updateWatchHistory } = useUpdateContinuityWatchHistoryItem({ muteError: true })
+    const { mutate: updateAnimeProgress } = useUpdateAnimeEntryProgress(source?.mediaId, source?.episodeNumber ?? 0, false)
+    const completionSyncedFor = React.useRef<string | null>(null)
     const setPlaybackIntent = useSetAtom(animeEntryPlaybackIntentAtom)
     const setDesktopNavRequest = useSetAtom(desktopNavRequestAtom)
     const openSettings = React.useCallback(() => {
@@ -161,6 +165,15 @@ export function DesktopPlayer() {
             if (typeof event.duration === "number") progress.current.duration = event.duration
             if (event.ended === true) setEnded(true)
             const { position, duration } = progress.current
+            if (source && completionSyncedFor.current !== source.id && isEpisodeComplete(position, duration, event.ended === true)) {
+                completionSyncedFor.current = source.id
+                updateAnimeProgress({
+                    mediaId: source.mediaId,
+                    malId: source.media?.idMal,
+                    episodeNumber: source.episodeNumber,
+                    totalEpisodes: source.media?.episodes || 0,
+                })
+            }
             if (!isReportableProgress(source?.mediaId, source?.episodeNumber, position, duration)) return
             if (!shouldReportProgress(progress.current.lastReport, Date.now())) return
             progress.current.lastReport = Date.now()
@@ -175,7 +188,7 @@ export function DesktopPlayer() {
                 } as any,
             })
         })
-    }, [desktop, source?.mediaId, source?.episodeNumber, source?.media, updateWatchHistory])
+    }, [desktop, source, updateAnimeProgress, updateWatchHistory])
 
 
     // Built-in player is the default: libmpv rendered in the app window through mpv-prism.
