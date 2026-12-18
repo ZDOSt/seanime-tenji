@@ -331,11 +331,12 @@ export function DesktopPosterCard({ image, title, subtitle, progress, onPress }:
     )
 }
 
-export function DesktopContinueCard({ image, title, episode, progress, onPress }: {
+export function DesktopContinueCard({ image, title, episode, progress, statusBadge, onPress }: {
     image?: string
     title: string
     episode: string
     progress?: number
+    statusBadge?: { label: string, emphasized: boolean } | null
     onPress: () => void
 }) {
     const metrics = useDesktopMetrics()
@@ -359,6 +360,25 @@ export function DesktopContinueCard({ image, title, episode, progress, onPress }
                         }}
                     >
                         {!!image && <Image source={{ uri: image }} style={{ width: "100%", height: "100%" }} contentFit="cover" />}
+                        {statusBadge ? (
+                            <View
+                                pointerEvents="none"
+                                style={{
+                                    position: "absolute",
+                                    top: 10,
+                                    right: 10,
+                                    minHeight: 26,
+                                    borderRadius: 13,
+                                    paddingHorizontal: 9,
+                                    justifyContent: "center",
+                                    backgroundColor: statusBadge.emphasized ? "#6152df" : "rgba(20,20,20,0.78)",
+                                }}
+                            >
+                                <Text style={{ color: "#ffffff", fontSize: 12, fontWeight: statusBadge.emphasized ? "700" : "600" }}>
+                                    {statusBadge.label}
+                                </Text>
+                            </View>
+                        ) : null}
                         <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 3, backgroundColor: "rgba(0,0,0,0.5)" }}>
                             <View style={{ width: `${Math.min(100, Math.max(0, progress ?? 0))}%`, height: 3, backgroundColor: DESKTOP.accent }} />
                         </View>

@@ -16,6 +16,8 @@ import { useDiscoverRecentlyAired, useDiscoverTrendingAnime } from "@/components
 import type { HomeRowSource } from "@/lib/home/home-row-source"
 import { useAnimeLibraryCollection } from "@/hooks/use-anime-library-collection"
 import { mediaTitle } from "@/lib/media-metadata"
+import { getContinueWatchingBadge } from "@/lib/continue-watching-meta"
+import { getEpisodePercentageComplete, useGetContinuityWatchHistory } from "@/api/hooks/continuity.hooks"
 import { matchesSearch } from "@/lib/desktop-search"
 import { router } from "expo-router"
 import * as React from "react"
@@ -30,6 +32,7 @@ import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-nativ
 export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime" | "discover" | "lists" | "settings") => void } = {}) {
     const metrics = useDesktopMetrics()
     const { isLoading, continueWatchingList, libraryCollectionList } = useAnimeLibraryCollection()
+    const { data: watchHistory } = useGetContinuityWatchHistory()
     // The TV home is not only the user's own shelves: it also surfaces trending and recently aired shows.
     const { data: trendingData, isLoading: trendingLoading } = useDiscoverTrendingAnime(true)
     const recentlyAired = useDiscoverRecentlyAired(true)
@@ -239,8 +242,8 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
                             const episode = item.episode
                             const media = episode.baseAnime
                             const image = episode.episodeMetadata?.image ?? media?.bannerImage ?? media?.coverImage?.extraLarge
-                            const progress = episode.progressNumber
-                                ? 0
+                            const progress = media?.id
+                                ? getEpisodePercentageComplete(watchHistory, media.id, episode.progressNumber)
                                 : 0
                             return (
                                 <DesktopContinueCard
@@ -249,6 +252,7 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
                                     title={mediaTitle(media)}
                                     episode={`Episode ${episode.progressNumber ?? episode.episodeNumber}`}
                                     progress={progress}
+                                    statusBadge={getContinueWatchingBadge(item.meta)}
                                     onPress={() => openEntry(media?.id)}
                                 />
                             )
