@@ -12,6 +12,8 @@ type Props = {
     preferred?: boolean
     progressPercent?: number
     navOnUp?: boolean
+    onFocus?: (event: any) => void
+    onBlur?: (event: any) => void
 }
 
 export const TVContinueCard = React.memo(

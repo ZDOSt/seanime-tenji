@@ -4,6 +4,7 @@ import { useGetLibraryCollection } from "@/api/hooks/anime_collection.hooks"
 import { useGetContinuityWatchHistory } from "@/api/hooks/continuity.hooks"
 import { useServerStatus } from "@/atoms/server.atoms"
 import { getContinueWatchingMetaMap } from "@/lib/continue-watching-meta"
+import { CONTINUE_WATCHING_REFRESH_INTERVAL_MS } from "@/lib/continue-watching-refresh"
 import type { ContinueWatchingMeta } from "@/lib/continue-watching-meta"
 import { getThemeSetting } from "@/lib/theme-settings"
 import { CollectionParams, DEFAULT_COLLECTION_PARAMS, filterAnimeCollectionEntries, sortContinueWatchingEpisodes } from "@/lib/utils/filtering"
@@ -27,10 +28,13 @@ export const __mainLibrary_paramsAtom = atomWithImmer<CollectionParams>(MAIN_LIB
 
 export const __mainLibrary_paramsInputAtom = atomWithImmer<CollectionParams>(MAIN_LIBRARY_DEFAULT_PARAMS)
 
-export function useAnimeLibraryCollection(options: { enabled?: boolean } = {}) {
+export function useAnimeLibraryCollection(options: { enabled?: boolean; live?: boolean } = {}) {
     const enabled = options.enabled ?? true
     const serverStatus = useServerStatus()
-    const { data, isLoading, isFetching, refetch } = useGetLibraryCollection({ enabled })
+    const { data, isLoading, isFetching, refetch } = useGetLibraryCollection({
+        enabled,
+        refetchInterval: options.live ? CONTINUE_WATCHING_REFRESH_INTERVAL_MS : undefined,
+    })
     const { data: watchHistory } = useGetContinuityWatchHistory()
     const animeLibraryDefaultSorting = getThemeSetting(serverStatus, "animeLibraryCollectionDefaultSorting")
     const continueWatchingDefaultSorting = getThemeSetting(serverStatus, "continueWatchingDefaultSorting")

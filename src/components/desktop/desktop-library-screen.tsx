@@ -2,6 +2,7 @@ import type { AL_BaseAnime } from "@/api/generated/types"
 import {
     DesktopCardStrip,
     DesktopContinueCard,
+    Hoverable,
     DesktopEmpty,
     DesktopGrid,
     DesktopPage,
@@ -18,8 +19,12 @@ import { useAnimeLibraryCollection } from "@/hooks/use-anime-library-collection"
 import { mediaTitle } from "@/lib/media-metadata"
 import { getContinueWatchingBadge } from "@/lib/continue-watching-meta"
 import { getEpisodePercentageComplete, useGetContinuityWatchHistory } from "@/api/hooks/continuity.hooks"
+import { ContinueRefreshChip, ContinueRefreshHint } from "@/components/features/continue-refresh-ui"
+import { useContinueWatchingRefresh } from "@/hooks/use-continue-watching-refresh"
+import { useDesktopInputMode } from "@/hooks/use-desktop-input-mode"
+import { useLibraryLive } from "@/hooks/use-library-live"
 import { matchesSearch } from "@/lib/desktop-search"
-import { router } from "expo-router"
+import { router, useFocusEffect } from "expo-router"
 import * as React from "react"
 import { Image } from "expo-image"
 import { LinearGradient } from "expo-linear-gradient"
@@ -31,8 +36,77 @@ import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-nativ
  */
 export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime" | "discover" | "lists" | "settings") => void } = {}) {
     const metrics = useDesktopMetrics()
-    const { isLoading, continueWatchingList, libraryCollectionList } = useAnimeLibraryCollection()
+    const live = useLibraryLive()
+    const { isLoading, continueWatchingList, libraryCollectionList, refetch } = useAnimeLibraryCollection({ live })
     const { data: watchHistory } = useGetContinuityWatchHistory()
+    const { refreshing: continueRefreshing, justUpdated: continueJustUpdated, refresh: refreshContinue } = useContinueWatchingRefresh(refetch)
+    const inputMode = useDesktopInputMode("mouse")
+    const [firstContinueFocused, setFirstContinueFocused] = React.useState(false)
+    const [firstContinueHovered, setFirstContinueHovered] = React.useState(false)
+    const [refreshButtonHovered, setRefreshButtonHovered] = React.useState(false)
+    const [refreshButtonVisible, setRefreshButtonVisible] = React.useState(false)
+
+    React.useEffect(() => {
+        if (live) void refetch()
+    }, [live, refetch])
+
+    useFocusEffect(React.useCallback(() => {
+        void refetch()
+    }, [refetch]))
+
+    React.useEffect(() => {
+        if (typeof window === "undefined") return
+        const onWindowFocus = () => void refetch()
+        const onVisibility = () => {
+            if (document.visibilityState === "visible") void refetch()
+        }
+        window.addEventListener("focus", onWindowFocus)
+        document.addEventListener("visibilitychange", onVisibility)
+        return () => {
+            window.removeEventListener("focus", onWindowFocus)
+            document.removeEventListener("visibilitychange", onVisibility)
+        }
+    }, [refetch])
+
+    React.useEffect(() => {
+        if (typeof window === "undefined") return
+        const onRequest = () => void refreshContinue()
+        window.addEventListener("seanime:continue-watching-refresh", onRequest as EventListener)
+        return () => window.removeEventListener("seanime:continue-watching-refresh", onRequest as EventListener)
+    }, [refreshContinue])
+
+    React.useEffect(() => {
+        if (typeof document === "undefined") return
+        const isFirstContinueCard = (target: EventTarget | null) => {
+            const card = (target as HTMLElement | null)?.closest?.("[data-desk-card]") as HTMLElement | null
+            if (!card) return false
+            const row = card.closest("[data-desk-row]") as HTMLElement | null
+            if (row?.dataset.deskRow !== "continue-watching") return false
+            const cards = Array.from(row.querySelectorAll("[data-desk-card]"))
+            return cards.indexOf(card) === 0
+        }
+        const onFocusIn = (event: FocusEvent) => setFirstContinueFocused(isFirstContinueCard(event.target))
+        const onFocusOut = () => setFirstContinueFocused(false)
+        document.addEventListener("focusin", onFocusIn)
+        document.addEventListener("focusout", onFocusOut)
+        return () => {
+            document.removeEventListener("focusin", onFocusIn)
+            document.removeEventListener("focusout", onFocusOut)
+        }
+    }, [])
+
+    React.useEffect(() => {
+        if (inputMode !== "mouse") {
+            setRefreshButtonVisible(false)
+            return
+        }
+        if (firstContinueHovered || refreshButtonHovered) {
+            setRefreshButtonVisible(true)
+            return
+        }
+        const timer = setTimeout(() => setRefreshButtonVisible(false), 450)
+        return () => clearTimeout(timer)
+    }, [inputMode, firstContinueHovered, refreshButtonHovered])
     // The TV home is not only the user's own shelves: it also surfaces trending and recently aired shows.
     const { data: trendingData, isLoading: trendingLoading } = useDiscoverTrendingAnime(true)
     const recentlyAired = useDiscoverRecentlyAired(true)
@@ -233,6 +307,27 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
                     title="Continue watching"
                     detail={`${filteredContinue.length}`}
                     onSeeAll={() => setSeeAll({ title: "Continue watching", media: filteredContinue.map(item => item.episode.baseAnime).filter(Boolean) as AL_BaseAnime[] })}
+                    right={
+                        <>
+                            {inputMode === "keyboard" && firstContinueFocused && !continueRefreshing && !continueJustUpdated ? (
+                                <ContinueRefreshHint text="Press ← to refresh" />
+                            ) : null}
+                            {inputMode === "mouse" && refreshButtonVisible && !continueRefreshing && !continueJustUpdated ? (
+                                <Hoverable
+                                    onHoverChange={setRefreshButtonHovered}
+                                    onPress={() => { void refreshContinue() }}
+                                    style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, height: 30, borderRadius: 15, justifyContent: "center", backgroundColor: DESKTOP.surface, borderWidth: 1, borderColor: DESKTOP.border }}
+                                >
+                                    {({ hovered }: any) => (
+                                        <Text style={{ color: hovered ? DESKTOP.text : DESKTOP.textMuted, fontSize: 12, fontWeight: "600" }}>↻ Refresh</Text>
+                                    )}
+                                </Hoverable>
+                            ) : null}
+                            {continueRefreshing || continueJustUpdated ? (
+                                <ContinueRefreshChip refreshing={continueRefreshing} justUpdated={continueJustUpdated} />
+                            ) : null}
+                        </>
+                    }
                 />
                 {filteredContinue.length === 0 ? (
                     <DesktopEmpty label="Nothing here yet. Start watching an anime and it will appear." />
@@ -253,6 +348,7 @@ export function DesktopLibraryScreen({ onNavigate }: { onNavigate?: (key: "anime
                                     episode={`Episode ${episode.progressNumber ?? episode.episodeNumber}`}
                                     progress={progress}
                                     statusBadge={getContinueWatchingBadge(item.meta)}
+                                    onHoverChange={index === 0 ? setFirstContinueHovered : undefined}
                                     onPress={() => openEntry(media?.id)}
                                 />
                             )

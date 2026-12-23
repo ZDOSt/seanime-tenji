@@ -27,17 +27,18 @@ type HoverableProps = {
     style?: any
     accessibilityRole?: any
     accessibilityState?: any
+    onHoverChange?: (hovered: boolean) => void
     children: React.ReactNode | ((state: { hovered: boolean }) => React.ReactNode)
 }
 
 /** Pressable that reports pointer hover, used to give every desktop target a visible hover state. */
-export function Hoverable({ onPress, dataSet, style, accessibilityRole, accessibilityState, children }: HoverableProps) {
+export function Hoverable({ onPress, dataSet, style, accessibilityRole, accessibilityState, onHoverChange, children }: HoverableProps) {
     const [hovered, setHovered] = React.useState(false)
     return (
         <Pressable
             onPress={onPress}
-            onHoverIn={() => setHovered(true)}
-            onHoverOut={() => setHovered(false)}
+            onHoverIn={() => { setHovered(true); onHoverChange?.(true) }}
+            onHoverOut={() => { setHovered(false); onHoverChange?.(false) }}
             {...((dataSet ? { dataSet } : {}) as any)}
             accessibilityRole={accessibilityRole}
             accessibilityState={accessibilityState}
@@ -149,6 +150,10 @@ export function useDesktopKeyNavigation() {
             if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
                 const cards = Array.from(row?.querySelectorAll("[data-desk-card]") ?? []) as HTMLElement[]
                 const index = cards.indexOf(card)
+                if (event.key === "ArrowLeft" && index === 0 && rowKey === "continue-watching") {
+                    window.dispatchEvent(new CustomEvent("seanime:continue-watching-refresh"))
+                    return
+                }
                 const next = cards[index + (forward ? 1 : -1)]
                 next?.focus()
                 return
@@ -198,13 +203,14 @@ export function DesktopPage({ active, onNavigate, children }: { active: DesktopN
     return <DesktopFrame active={active} onNavigate={onNavigate} scroll>{children}</DesktopFrame>
 }
 
-export function DesktopSectionHeader({ title, detail, onSeeAll }: { title: string; detail?: string; onSeeAll?: () => void }) {
+export function DesktopSectionHeader({ title, detail, onSeeAll, right }: { title: string; detail?: string; onSeeAll?: () => void; right?: React.ReactNode }) {
     const metrics = useDesktopMetrics()
     return (
         <View style={{ paddingHorizontal: metrics.gutter, flexDirection: "row", alignItems: "baseline", gap: 10 }}>
             <Text style={{ color: DESKTOP.text, fontSize: metrics.sectionSize, fontWeight: "700" }}>{title}</Text>
             {!!detail && <Text style={{ color: DESKTOP.textFaint, fontSize: 13 }}>{detail}</Text>}
             <View style={{ flex: 1 }} />
+            {right}
             {onSeeAll ? (
                 <Hoverable onPress={onSeeAll} style={{ paddingHorizontal: 12, height: 30, borderRadius: 15, justifyContent: "center", backgroundColor: DESKTOP.surface, borderWidth: 1, borderColor: DESKTOP.border }}>
                     {({ hovered }: any) => (
@@ -331,18 +337,20 @@ export function DesktopPosterCard({ image, title, subtitle, progress, onPress }:
     )
 }
 
-export function DesktopContinueCard({ image, title, episode, progress, statusBadge, onPress }: {
+export function DesktopContinueCard({ image, title, episode, progress, statusBadge, onPress, onHoverChange }: {
     image?: string
     title: string
     episode: string
     progress?: number
     statusBadge?: { label: string, emphasized: boolean } | null
     onPress: () => void
+    onHoverChange?: (hovered: boolean) => void
 }) {
     const metrics = useDesktopMetrics()
     return (
         <Hoverable
             onPress={onPress}
+            onHoverChange={onHoverChange}
             {...({ dataSet: { deskCard: "1" } } as any)}
             style={{ width: metrics.continueCardWidth }}
         >

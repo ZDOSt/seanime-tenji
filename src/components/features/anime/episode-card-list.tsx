@@ -27,6 +27,7 @@ type EpisodeCardListProps = {
     /** Optional per-show badge (Continue Watching), keyed by media id. */
     badgeByMediaId?: ReadonlyMap<number, ContinueWatchingBadge>
     onEpisodeLongPress?: (episode: Anime_Episode) => void
+    onScrollOffsetX?: (offsetX: number) => void
 }
 
 function EpisodeLoadingBadge() {
@@ -56,6 +57,7 @@ export function EpisodeCardList(props: EpisodeCardListProps) {
         showAnimeTitle,
         badgeByMediaId,
         onEpisodeLongPress,
+        onScrollOffsetX,
     } = props
     const serverStatus = useServerStatus()
     const { width: screenWidth } = useWindowDimensions()
@@ -143,6 +145,10 @@ export function EpisodeCardList(props: EpisodeCardListProps) {
                     decelerationRate="fast"
                     directionalLockEnabled
                     disableIntervalMomentum
+                    scrollEventThrottle={16}
+                    onScroll={(event) => {
+                        onScrollOffsetX?.(event.nativeEvent.contentOffset.x)
+                    }}
                 />
             </View>
         </View>

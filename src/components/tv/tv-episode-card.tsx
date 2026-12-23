@@ -42,6 +42,8 @@ export const TVEpisodeCard = React.memo(
             blurred,
             navOnUp = false,
             statusBadge,
+            onFocus,
+            onBlur,
             ...props
         }, ref) {
             const focus = useTVFocus(1.07, title)
@@ -55,8 +57,14 @@ export const TVEpisodeCard = React.memo(
                     ref={ref}
                     focusable
                     onPress={onPress}
-                    onFocus={focus.focus}
-                    onBlur={focus.blur}
+                    onFocus={(event) => {
+                        focus.focus()
+                        onFocus?.(event)
+                    }}
+                    onBlur={(event) => {
+                        focus.blur()
+                        onBlur?.(event)
+                    }}
                     hasTVPreferredFocus={isPreferred}
                     nextFocusUp={navOnUp ? navDestination : props.nextFocusUp}
                     scrollSnapAlign="start"

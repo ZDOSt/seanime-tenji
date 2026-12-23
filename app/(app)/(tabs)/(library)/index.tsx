@@ -18,6 +18,7 @@ import { DesktopLibraryScreen } from "@/components/desktop/desktop-library-scree
 import { useDiscoverRecentlyAired, useDiscoverTrendingAnime } from "@/components/features/discover/discover-queries"
 import { DiscoverHeroCarouselBackdrop, DiscoverHeroCarouselInteractionLayer, useDiscoverHeroCarouselController, useDiscoverHeroItems } from "@/components/features/discover/discover-hero-carousel"
 import { ContinueWatchingItem, useAnimeLibraryCollection } from "@/hooks/use-anime-library-collection"
+import { useLibraryLive } from "@/hooks/use-library-live"
 import { useIOSScrollRefreshRateWorkaround } from "@/hooks/use-ios-scroll-refresh-rate-workaround"
 import { useIsServerConnected, useServerLocalAnimeRecords } from "@/lib/offline"
 import { filterEntriesByTitle } from "@/lib/utils/filtering"
@@ -84,13 +85,14 @@ function MobileLibraryScreen() {
         rememberListPosition(LIBRARY_LIST_KEY, { mediaId, offset: scrollY.value })
     }, [scrollY])
 
+    const live = useLibraryLive()
     const {
         libraryCollectionList,
         continueWatchingList,
         isLoading,
         refetch,
         hasNonLocalEpisodes,
-    } = useAnimeLibraryCollection()
+    } = useAnimeLibraryCollection({ live })
     const refetchRef = React.useRef(refetch)
     const { data: serverHomeItems } = useGetHomeItems()
 
@@ -143,6 +145,11 @@ function MobileLibraryScreen() {
             void refetchRef.current()
         }, [isConnected]),
     )
+
+    // Fallback poll + foreground refetch while the library screen is live (the WebSocket event is the instant path).
+    React.useEffect(() => {
+        if (live) void refetch()
+    }, [live, refetch])
 
     // Back from a show: put the list where it was, before the user can see it jump.
     React.useEffect(() => {
@@ -271,6 +278,7 @@ function MobileLibraryScreen() {
                                     isFocused={isFocused}
                                     scrollY={scrollY}
                                     onWatchPress={handleWatchPress}
+                                    onRefreshContinue={refetch}
                                 />
                             )}
                             keyExtractor={(item, index) => `${item.id}-${item.type}-${index}`}
@@ -410,6 +418,7 @@ type MobileHomeItemViewProps = {
     isFocused: boolean
     scrollY: SharedValue<number>
     onWatchPress: (item: ContinueWatchingItem) => void
+    onRefreshContinue?: () => Promise<unknown> | unknown
 }
 
 function MobileHomeItemView({
@@ -426,6 +435,7 @@ function MobileHomeItemView({
     isFocused,
     scrollY,
     onWatchPress,
+    onRefreshContinue,
 }: MobileHomeItemViewProps) {
     switch (item.type) {
         case "anime-continue-watching-header":
@@ -440,7 +450,7 @@ function MobileHomeItemView({
             ) : null
 
         case "anime-continue-watching":
-            return <ContinueWatching items={continueWatchingList} />
+            return <ContinueWatching items={continueWatchingList} onRefresh={onRefreshContinue} />
 
         case "anime-library": {
             const sections = getMobileLibrarySections(item, libraryCollectionList)

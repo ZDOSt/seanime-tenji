@@ -3,26 +3,31 @@ import { useGetContinuityWatchHistory } from "@/api/hooks/continuity.hooks"
 import { animeEntryPlaybackIntentAtom, createAnimeEntryPlaybackIntent } from "@/atoms/anime-entry.atoms"
 import { useServerStatus } from "@/atoms/server.atoms"
 import { EpisodeCardList } from "@/components/features/anime/episode-card-list"
+import { ContinueRefreshChip, ContinueRefreshHint } from "@/components/features/continue-refresh-ui"
 import { ContinueWatchingItem } from "@/hooks/use-anime-library-collection"
 import { getContinueWatchingSpoilerActive } from "@/lib/anime-spoilers"
 import { getContinueWatchingBadge } from "@/lib/continue-watching-meta"
 import { useDismissContinueWatching } from "@/lib/use-dismiss-continue-watching"
+import { useContinueWatchingRefresh } from "@/hooks/use-continue-watching-refresh"
+import { shouldTriggerSwipeRightRefresh } from "@/lib/continue-watching-refresh"
 import type { ContinueWatchingBadge } from "@/lib/continue-watching-meta"
 import { router } from "expo-router"
 import { useSetAtom } from "jotai"
 import * as React from "react"
-import { Alert } from "react-native"
+import { Alert, PanResponder, View } from "react-native"
 import Animated from "react-native-reanimated"
 
 type ContinueWatchingProps = {
     items: ContinueWatchingItem[]
     isLoading?: boolean
+    onRefresh?: () => Promise<unknown> | unknown
 }
 
 export function ContinueWatching(props: ContinueWatchingProps) {
     const {
         items,
         isLoading = false,
+        onRefresh,
     } = props
     const { data: watchHistory } = useGetContinuityWatchHistory()
     const serverStatus = useServerStatus()
@@ -88,13 +93,46 @@ export function ContinueWatching(props: ContinueWatchingProps) {
     }, [items, setPlaybackIntent])
 
 
+    const offsetXRef = React.useRef(0)
+    const [atRowStart, setAtRowStart] = React.useState(true)
+    const canRefresh = !!onRefresh
+    const { refreshing, justUpdated, refresh } = useContinueWatchingRefresh(onRefresh ?? (() => Promise.resolve()))
+
+    const handleScrollOffsetX = React.useCallback((offsetX: number) => {
+        offsetXRef.current = offsetX
+        const atStart = offsetX <= 0.5
+        setAtRowStart(prev => (prev === atStart ? prev : atStart))
+    }, [])
+
+    const panResponder = React.useMemo(() => PanResponder.create({
+        onMoveShouldSetPanResponderCapture: (_event, gesture) => {
+            if (!canRefresh || episodes.length === 0) return false
+            if (offsetXRef.current > 0.5) return false
+            return gesture.dx > 12 && Math.abs(gesture.dy) < 14 && gesture.dx > Math.abs(gesture.dy)
+        },
+        onPanResponderRelease: (_event, gesture) => {
+            if (shouldTriggerSwipeRightRefresh({ atRowStart: offsetXRef.current <= 0.5, deltaX: gesture.dx })) {
+                void refresh()
+            }
+        },
+    }), [canRefresh, episodes.length, refresh])
+
     if (isLoading || !episodes?.length) return null
 
     return (
         <Animated.View
             className="space-y-4"
+            {...(panResponder.panHandlers as any)}
         >
+            {canRefresh && (atRowStart || refreshing || justUpdated) ? (
+                <View pointerEvents="none" style={{ position: "absolute", right: 16, top: 18, zIndex: 2 }}>
+                    {refreshing || justUpdated
+                        ? <ContinueRefreshChip refreshing={refreshing} justUpdated={justUpdated} />
+                        : <ContinueRefreshHint text="Swipe right to refresh" />}
+                </View>
+            ) : null}
             <EpisodeCardList
+                onScrollOffsetX={handleScrollOffsetX}
                 onEpisodeLongPress={handleLongPress}
                 title="Continue watching"
                 episodes={episodes}

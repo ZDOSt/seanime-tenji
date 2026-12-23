@@ -6,12 +6,13 @@ import { useRefreshAnimeCollection } from "@/api/hooks/anilist.hooks"
 import { toast } from "@/lib/utils/toast"
 import { useQueryClient } from "@tanstack/react-query"
 
-export function useGetLibraryCollection({ enabled }: { enabled?: boolean } = { enabled: true }) {
+export function useGetLibraryCollection({ enabled, refetchInterval }: { enabled?: boolean; refetchInterval?: number | false } = { enabled: true }) {
     return useServerQuery<Anime_LibraryCollection>({
         endpoint: API_ENDPOINTS.ANIME_COLLECTION.GetLibraryCollection.endpoint,
         method: API_ENDPOINTS.ANIME_COLLECTION.GetLibraryCollection.methods[0],
         queryKey: [API_ENDPOINTS.ANIME_COLLECTION.GetLibraryCollection.key],
         enabled: enabled,
+        refetchInterval: refetchInterval,
     })
 }
 

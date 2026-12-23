@@ -1,4 +1,4 @@
-import { TVFocusGuideView } from "@/lib/tv-compat"
+import { TVFocusGuideView, useTVEventHandler } from "@/lib/tv-compat"
 import type {
     AL_AnimeCollection,
     AL_BaseAnime,
@@ -24,7 +24,10 @@ import {
     tvSize,
 } from "@/components/tv"
 import type { TVMediaMeta } from "@/components/tv/tv-shelf"
+import { ContinueRefreshChip, ContinueRefreshHint } from "@/components/features/continue-refresh-ui"
 import { ContinueWatchingItem, useAnimeLibraryCollection } from "@/hooks/use-anime-library-collection"
+import { useContinueWatchingRefresh } from "@/hooks/use-continue-watching-refresh"
+import { useLibraryLive } from "@/hooks/use-library-live"
 import { getContinueWatchingSpoilerActive, getEpisodeSpoilerState, getSpoilerSafeAnimeImage } from "@/lib/anime-spoilers"
 import { getAnimeCarouselVariables } from "@/lib/home/anime-carousel-query"
 import { Ionicons } from "@/lib/icons/Ionicons"
@@ -114,13 +117,33 @@ export function TVLibraryScreen() {
         const translateY = interpolate(scrollY.value, [0, 80], [0, -searchSlideDistance], Extrapolation.CLAMP)
         return { opacity, transform: [{ translateY }] }
     })
+    const live = useLibraryLive()
     const {
         libraryCollectionList,
         continueWatchingList,
         isLoading,
         refetch,
         hasNonLocalEpisodes,
-    } = useAnimeLibraryCollection()
+    } = useAnimeLibraryCollection({ live })
+
+    const { refreshing: continueRefreshing, justUpdated: continueJustUpdated, refresh: refreshContinue } = useContinueWatchingRefresh(refetch)
+    const [firstContinueFocused, setFirstContinueFocused] = React.useState(false)
+
+    useTVEventHandler(React.useCallback((event: any) => {
+        if (!isFocused || !firstContinueFocused) return
+        if (event?.eventType !== "left") return
+        if (continueWatchingList.length === 0) return
+        void refreshContinue()
+    }, [isFocused, firstContinueFocused, continueWatchingList.length, refreshContinue]))
+
+    // Fallback poll + foreground refetch while the library screen is live (the WebSocket event is the instant path).
+    React.useEffect(() => {
+        if (live) void refetch()
+    }, [live, refetch])
+
+    React.useEffect(() => {
+        if (continueWatchingList.length === 0) setFirstContinueFocused(false)
+    }, [continueWatchingList.length])
 
     const homeItems = React.useMemo(
         () => serverHomeItems === undefined ? DEFAULT_TV_HOME_ITEMS : normalizeTVHomeItems(serverHomeItems),
@@ -315,6 +338,8 @@ export function TVLibraryScreen() {
             progressPercent={item.episode.baseAnime?.id
                 ? getEpisodePercentageComplete(watchHistory, item.episode.baseAnime.id, item.episode.progressNumber)
                 : 0}
+            onFocus={index === 0 ? () => setFirstContinueFocused(true) : undefined}
+            onBlur={index === 0 ? () => setFirstContinueFocused(false) : undefined}
             onPress={() => openContinue(item)}
         />
     ), [heroItems.length, openContinue, watchHistory])
@@ -438,6 +463,21 @@ export function TVLibraryScreen() {
                                     title="Continue watching"
                                     count={continueWatchingList.length}
                                 />
+                                {firstContinueFocused && !continueRefreshing && !continueJustUpdated ? (
+                                    <ContinueRefreshHint
+                                        text="Press ← to refresh"
+                                        style={{ position: "absolute", right: TV.gutter, top: tvSize(2) }}
+                                        textStyle={{ fontSize: tvSize(15) }}
+                                    />
+                                ) : null}
+                                {continueRefreshing || continueJustUpdated ? (
+                                    <ContinueRefreshChip
+                                        refreshing={continueRefreshing}
+                                        justUpdated={continueJustUpdated}
+                                        style={{ position: "absolute", right: TV.gutter, top: tvSize(2) }}
+                                        textStyle={{ fontSize: tvSize(15) }}
+                                    />
+                                ) : null}
                                 <TVFocusGuideView trapFocusLeft trapFocusRight>
                                     <FlatList
                                         horizontal
