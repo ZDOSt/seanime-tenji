@@ -435,6 +435,9 @@ export function TVLibraryScreen() {
                     restoredRowKey={restoredRowKey}
                     onRestoreFocus={clearRestoredRowKey}
                     openRow={openRow}
+                    onContinueFocusChange={setFirstContinueFocused}
+                    continueRefreshing={continueRefreshing}
+                    continueJustUpdated={continueJustUpdated}
                 />
             ) : (
                 <Animated.ScrollView
@@ -544,6 +547,9 @@ type TVHomeContentProps = {
     restoredRowKey: string | null
     onRestoreFocus: () => void
     openRow: (source: HomeRowSource, rowKey: string) => void
+    onContinueFocusChange?: (focused: boolean) => void
+    continueRefreshing?: boolean
+    continueJustUpdated?: boolean
 }
 
 function TVHomeContent({
@@ -564,6 +570,9 @@ function TVHomeContent({
     restoredRowKey,
     onRestoreFocus,
     openRow,
+    onContinueFocusChange,
+    continueRefreshing,
+    continueJustUpdated,
 }: TVHomeContentProps) {
     const contentItems = React.useMemo(
         () => getHomeContentItems(items),
@@ -631,6 +640,9 @@ function TVHomeContent({
                     restoredRowKey={restoredRowKey}
                     onRestoreFocus={onRestoreFocus}
                     openRow={openRow}
+                    onContinueFocusChange={onContinueFocusChange}
+                    continueRefreshing={continueRefreshing}
+                    continueJustUpdated={continueJustUpdated}
                 />
             ))}
         </Animated.ScrollView>
@@ -662,6 +674,9 @@ function TVHomeItemView({
     restoredRowKey,
     onRestoreFocus,
     openRow,
+    onContinueFocusChange,
+    continueRefreshing,
+    continueJustUpdated,
 }: TVHomeItemViewProps) {
     switch (item.type) {
         case "anime-continue-watching-header":
@@ -678,6 +693,9 @@ function TVHomeItemView({
                     onPress={openContinue}
                     title={homeItemTitle(item)}
                     navOnUp={navOnUp}
+                    onFirstFocusChange={onContinueFocusChange}
+                    refreshing={continueRefreshing}
+                    justUpdated={continueJustUpdated}
                 />
             )
 
@@ -897,13 +915,24 @@ function TVContinueShelf({
     onPress,
     title,
     navOnUp = false,
+    onFirstFocusChange,
+    refreshing = false,
+    justUpdated = false,
 }: {
     items: ContinueWatchingItem[]
     watchHistory: Continuity_WatchHistory | undefined
     onPress: (item: ContinueWatchingItem) => void
     title: string
     navOnUp?: boolean
+    onFirstFocusChange?: (focused: boolean) => void
+    refreshing?: boolean
+    justUpdated?: boolean
 }) {
+    const [firstFocused, setFirstFocused] = React.useState(false)
+    const handleFirstFocus = React.useCallback((focused: boolean) => {
+        setFirstFocused(focused)
+        onFirstFocusChange?.(focused)
+    }, [onFirstFocusChange])
     const renderItem = React.useCallback(({ item, index }: { item: ContinueWatchingItem; index: number }) => (
         <TVContinueCard
             item={item}
@@ -912,15 +941,32 @@ function TVContinueShelf({
             progressPercent={item.episode.baseAnime?.id
                 ? getEpisodePercentageComplete(watchHistory, item.episode.baseAnime.id, item.episode.progressNumber)
                 : 0}
+            onFocus={index === 0 ? () => handleFirstFocus(true) : undefined}
+            onBlur={index === 0 ? () => handleFirstFocus(false) : undefined}
             onPress={() => onPress(item)}
         />
-    ), [navOnUp, onPress, watchHistory])
+    ), [navOnUp, handleFirstFocus, onPress, watchHistory])
 
     if (items.length === 0) return null
 
     return (
         <View style={{ gap: tvSize(12) }}>
             <TVSectionHeader title={title} count={items.length} />
+            {firstFocused && !refreshing && !justUpdated ? (
+                <ContinueRefreshHint
+                    text="Press ← to refresh"
+                    style={{ position: "absolute", right: TV.gutter, top: tvSize(2) }}
+                    textStyle={{ fontSize: tvSize(15) }}
+                />
+            ) : null}
+            {refreshing || justUpdated ? (
+                <ContinueRefreshChip
+                    refreshing={refreshing}
+                    justUpdated={justUpdated}
+                    style={{ position: "absolute", right: TV.gutter, top: tvSize(2) }}
+                    textStyle={{ fontSize: tvSize(15) }}
+                />
+            ) : null}
             <TVFocusGuideView trapFocusLeft trapFocusRight>
                 <FlatList
                     horizontal
